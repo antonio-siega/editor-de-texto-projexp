@@ -28,8 +28,9 @@ emphasisKind = "emphasis"
 codeKind = "code"
 linkKind = "link"
 
-# Trechos de texto corrido, onde a verificação ortográfica faz sentido.
-proseKinds = frozenset({commentKind, stringKind})
+# Trechos de texto corrido, onde a verificação ortográfica faz sentido. Strings ficam
+# de fora: em código costumam ser chaves, caminhos e nomes técnicos ("nosniff").
+proseKinds = frozenset({commentKind})
 
 
 @dataclass(frozen=True)

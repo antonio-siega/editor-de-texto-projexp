@@ -63,7 +63,9 @@ class SpellCheckTextEdit(QTextEdit):
 
     def update_viewport_margins(self) -> None:
         """Margem esquerda reservada para os números de linha, quando visíveis."""
-        leftMargin = self.lineNumberArea.area_width() if self.lineNumberArea.isVisible() else editorMargin
+        # isHidden e não isVisible: com a janela ainda fechada, isVisible é sempre False
+        # e a margem ficava estreita, com os números cobrindo o começo das linhas.
+        leftMargin = self.lineNumberArea.area_width() if not self.lineNumberArea.isHidden() else editorMargin
         self.setViewportMargins(leftMargin, editorMargin // 2, editorMargin, editorMargin // 2)
         self.place_line_number_area()
 

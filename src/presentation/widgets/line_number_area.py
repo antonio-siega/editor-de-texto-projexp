@@ -31,7 +31,7 @@ class LineNumberArea(QWidget):
 
     def on_block_count_changed(self, _blockCount: int) -> None:
         # A largura só muda quando o número de dígitos muda (ex.: da linha 99 para a 100).
-        if self.isVisible() and self.width() != self.area_width():
+        if not self.isHidden() and self.width() != self.area_width():
             self.textEdit.update_viewport_margins()
         self.update()
 

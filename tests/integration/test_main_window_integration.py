@@ -110,3 +110,12 @@ def test_code_files_get_syntax_colors(tmp_path: Path):
     editor.set_html("<p>Texto</p>")
     assert editor.textEdit.highlighter.language is None
     window.close()
+
+
+def test_line_numbers_do_not_cover_text_before_window_is_shown(tmp_path: Path):
+    app = get_app()
+    window = build_main_window(app, JsonSettingsRepository(tmp_path / "settings.json"))
+    textEdit = window.editor_integration.editor.textEdit
+    # Antes de a janela aparecer, a margem já precisa reservar a coluna inteira.
+    assert textEdit.viewportMargins().left() >= textEdit.lineNumberArea.area_width()
+    window.close()

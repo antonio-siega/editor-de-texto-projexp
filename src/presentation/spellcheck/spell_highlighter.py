@@ -34,8 +34,8 @@ class SpellHighlighter(QSyntaxHighlighter):
     """O Qt chama highlightBlock só para os blocos alterados, sem reprocessar o texto todo.
 
     Um documento aceita um único QSyntaxHighlighter, por isso a sintaxe e a
-    ortografia ficam na mesma classe. Em código, só comentários e strings passam
-    pelo corretor; nomes de variáveis e funções ficariam todos sublinhados.
+    ortografia ficam na mesma classe. Em código, só os comentários passam pelo
+    corretor; nomes, chaves e strings técnicas ficariam todos sublinhados.
     """
 
     def __init__(self, document: QTextDocument, spellChecker: SpellChecker) -> None:

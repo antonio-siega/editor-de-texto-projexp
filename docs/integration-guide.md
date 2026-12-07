@@ -25,7 +25,7 @@ cores conforme a extensão. As regras ficam em `domain/code_syntax.py` (sem Qt,
 testadas em `tests/unit/test_code_syntax.py`) e as cores em `syntaxColors`
 (`theme_manager.py`). O `SpellHighlighter` aplica as duas coisas, porque um
 documento do Qt aceita um único realce; em código, o corretor só verifica
-comentários e strings.
+os comentários.
 
 ## Fluxos
 
