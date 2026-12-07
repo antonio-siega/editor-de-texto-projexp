@@ -1,0 +1,176 @@
+"""Liga explorador, barra de ferramentas, barra de status, temas e configurações à janela."""
+from __future__ import annotations
+
+from PySide6.QtCore import QByteArray
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QMessageBox
+
+from presentation.dialogs.settings_dialog import SettingsDialog
+from presentation.widgets.file_explorer_widget import FileExplorerWidget
+from presentation.widgets.status_bar_widget import StatusBarWidget
+from presentation.widgets.toolbar_widget import ToolbarWidget
+
+
+class InterfaceIntegration:
+    def __init__(
+        self,
+        window,
+        appController,
+        settingsController,
+        themeManager,
+        editorIntegration,
+        pdfIntegration,
+        spellCheckerFactory,
+        availableLanguages: list[str],
+    ) -> None:
+        self.window = window
+        self.appController = appController
+        self.settingsController = settingsController
+        self.themeManager = themeManager
+        self.editorIntegration = editorIntegration
+        self.pdfIntegration = pdfIntegration
+        self.spellCheckerFactory = spellCheckerFactory
+        self.availableLanguages = availableLanguages
+
+        self.statusBarWidget = StatusBarWidget()
+        self.window.setStatusBar(self.statusBarWidget)
+
+        self.explorer = FileExplorerWidget()
+        self.window.set_explorer_widget(self.explorer)
+
+        self.create_actions()
+        self.create_toolbar()
+        self.connect_signals()
+        self.apply_settings(self.settingsController.get_settings())
+        self.restore_session()
+
+        # Registrado por último: só roda se editor e PDF já liberaram o fechamento.
+        self.window.add_close_validator(self.save_window_state)
+
+    # ---------- montagem ----------
+
+    def create_actions(self) -> None:
+        self.workspaceAction = QAction("Escolher &pasta de trabalho...", self.window)
+        self.workspaceAction.triggered.connect(self.explorer.choose_workspace)
+
+        self.toggleExplorerAction = QAction("&Explorador de arquivos", self.window)
+        self.toggleExplorerAction.setCheckable(True)
+        self.toggleExplorerAction.setChecked(True)
+        self.toggleExplorerAction.setShortcut(QKeySequence("Ctrl+Shift+E"))
+        self.toggleExplorerAction.toggled.connect(self.explorer.setVisible)
+
+        self.settingsAction = QAction("&Configurações...", self.window)
+        self.settingsAction.setShortcut(QKeySequence("Ctrl+,"))
+        self.settingsAction.triggered.connect(self.open_settings)
+
+        toolsMenu = self.window.menuBar().addMenu("&Ferramentas")
+        toolsMenu.addAction(self.workspaceAction)
+        toolsMenu.addAction(self.toggleExplorerAction)
+        toolsMenu.addSeparator()
+        toolsMenu.addAction(self.settingsAction)
+
+    def create_toolbar(self) -> None:
+        window = self.window
+        self.toolbar = ToolbarWidget(
+            [
+                [window.newAction, window.openAction, window.saveAction],
+                [self.pdfIntegration.open_action, window.savePdfAction],
+                [self.toggleExplorerAction, self.workspaceAction],
+                [window.toggleThemeAction, self.settingsAction],
+            ],
+            window,
+        )
+        window.addToolBar(self.toolbar)
+
+    def connect_signals(self) -> None:
+        self.explorer.workspace_change_requested.connect(self.appController.set_workspace)
+        self.explorer.pdf_open_requested.connect(self.pdfIntegration.open_pdf)
+        self.appController.workspace_changed.connect(self.show_workspace)
+        self.appController.operation_failed.connect(self.show_error)
+        self.settingsController.operation_failed.connect(self.statusBarWidget.show_message)
+
+        self.window.toggleThemeAction.triggered.connect(self.toggle_theme)
+
+        editor = self.editorIntegration.editor
+        editor.text_changed.connect(lambda: self.statusBarWidget.set_word_count(editor.word_count()))
+        self.statusBarWidget.set_word_count(editor.word_count())
+        documentController = self.editorIntegration.controller
+        documentController.document_loaded.connect(lambda document: self.appController.remember_document(document.path))
+        documentController.document_saved.connect(self.appController.remember_document)
+
+        pdfController = self.pdfIntegration.controller
+        pdfController.page_rendered.connect(lambda _page, _image: self.update_pdf_status())
+        pdfController.pdf_modified.connect(self.update_pdf_status)
+        pdfController.pdf_saved.connect(lambda _path: self.update_pdf_status())
+        pdfController.pdf_closed.connect(self.statusBarWidget.clear_pdf_state)
+
+    # ---------- comportamento ----------
+
+    def show_workspace(self, folder: str) -> None:
+        self.explorer.set_workspace(folder, len(self.appController.workspace_pdfs()))
+        self.toggleExplorerAction.setChecked(True)
+
+    def toggle_theme(self) -> None:
+        themeName = self.themeManager.toggle()
+        self.settingsController.update_setting("theme", themeName)
+        self.settingsController.save_settings()
+
+    def open_settings(self) -> None:
+        dialog = SettingsDialog(self.settingsController.get_settings(), self.availableLanguages, self.window)
+        if not dialog.exec():
+            return
+        previousLanguage = self.settingsController.get_settings().spell_language
+        values = dialog.changed_values()
+        workspacePath = values.pop("workspace_path")
+        for key, value in values.items():
+            self.settingsController.update_setting(key, value)
+        self.settingsController.save_settings()
+
+        settings = self.settingsController.get_settings()
+        if settings.spell_language != previousLanguage:
+            self.editorIntegration.editor.set_spell_checker(self.spellCheckerFactory(settings.spell_language))
+        self.apply_settings(settings)
+        if workspacePath and workspacePath != settings.workspace_path:
+            self.appController.set_workspace(workspacePath)
+        self.statusBarWidget.show_message("Configurações salvas")
+
+    def apply_settings(self, settings) -> None:
+        if settings.theme != self.themeManager.currentTheme:
+            self.themeManager.apply(settings.theme)
+        editor = self.editorIntegration.editor
+        editor.set_default_font(settings.default_font_family, settings.default_font_size)
+        editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+
+    def restore_session(self) -> None:
+        geometry = self.settingsController.get_settings().window_geometry or {}
+        if geometry.get("geometry"):
+            self.window.restoreGeometry(QByteArray.fromHex(geometry["geometry"].encode()))
+        if geometry.get("splitter"):
+            self.window.mainSplitter.restoreState(QByteArray.fromHex(geometry["splitter"].encode()))
+        workspace = self.appController.workspace_path()
+        if workspace:
+            self.show_workspace(str(workspace))
+        lastDocument = self.appController.document_to_reopen()
+        if lastDocument:
+            self.editorIntegration.open_document(lastDocument)
+        if self.settingsController.loadWarning:
+            self.statusBarWidget.show_message(self.settingsController.loadWarning, 10000)
+
+    def save_window_state(self) -> bool:
+        self.appController.save_window_geometry({
+            "geometry": self.window.saveGeometry().toHex().data().decode(),
+            "splitter": self.window.mainSplitter.saveState().toHex().data().decode(),
+        })
+        return True
+
+    def update_pdf_status(self) -> None:
+        document = self.pdfIntegration.controller.document
+        if document is None:
+            self.statusBarWidget.clear_pdf_state()
+            return
+        self.statusBarWidget.set_pdf_state(
+            document.current_page + 1, document.page_count, document.zoom, document.is_modified
+        )
+
+    def show_error(self, message: str) -> None:
+        QMessageBox.warning(self.window, "Editor de Texto Acadêmico", message)
