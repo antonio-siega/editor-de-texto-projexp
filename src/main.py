@@ -1,18 +1,63 @@
-
+"""Ponto de composição: cria as dependências concretas e monta a janela."""
+import logging
 import sys
+
 import PySide6.QtWidgets as qt
 
 import presentation.windows.main_window as mw
+from application.app_controller import AppController
+from application.settings_controller import SettingsController
+from infrastructure.filesystem.file_system_service import FileSystemService
+from infrastructure.persistence.json_settings_repository import JsonSettingsRepository
+from infrastructure.spellcheck.cyhunspell_service import create_spell_checker
+from infrastructure.spellcheck.dictionary_manager import DictionaryManager
+from presentation.themes.theme_manager import ThemeManager
+from presentation.windows.editor_integration import EditorIntegration
+from presentation.windows.interface_integration import InterfaceIntegration
 from presentation.windows.pdf_integration import PdfIntegration
 
 
-app = qt.QApplication(sys.argv)
+def build_main_window(app, settingsRepository=None):
+    """Monta a janela com todos os módulos integrados."""
+    settingsController = SettingsController(settingsRepository or JsonSettingsRepository())
+    settings = settingsController.load_settings()
+    appController = AppController(settingsController, FileSystemService())
 
-janela = mw.MainWindow()
+    themeManager = ThemeManager(app)
+    themeManager.apply(settings.theme)
 
-# Integra o módulo de visualização de PDFs.
-janela.pdf_integration = PdfIntegration(janela)
+    janela = mw.MainWindow()
 
-janela.show()
+    # Integra o editor de texto e o corretor ortográfico.
+    janela.editor_integration = EditorIntegration(janela, create_spell_checker(settings.spell_language))
 
-sys.exit(app.exec())
+    # Integra o módulo de visualização de PDFs.
+    janela.pdf_integration = PdfIntegration(janela)
+
+    # Integra explorador, barras, temas e configurações.
+    janela.interface_integration = InterfaceIntegration(
+        janela,
+        appController,
+        settingsController,
+        themeManager,
+        janela.editor_integration,
+        janela.pdf_integration,
+        spellCheckerFactory=create_spell_checker,
+        availableLanguages=DictionaryManager().available_languages(),
+    )
+    return janela
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    app = qt.QApplication(sys.argv)
+    app.setApplicationName(mw.applicationTitle)
+
+    janela = build_main_window(app)
+    janela.show()
+
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

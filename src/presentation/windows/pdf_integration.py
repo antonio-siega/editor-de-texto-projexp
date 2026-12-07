@@ -26,6 +26,10 @@ class PdfIntegration:
         self._connect_signals()
         self._create_menu()
 
+        # Salvar PDF pelo menu Arquivo e confirmar anotações pendentes ao fechar.
+        self.window.savePdfAction.triggered.connect(self._save_pdf)
+        self.window.add_close_validator(self._confirm_changes)
+
     def _connect_signals(self):
         # Interface -> controlador
         self.viewer.page_change_requested.connect(
@@ -86,11 +90,13 @@ class PdfIntegration:
             "Arquivos PDF (*.pdf)"
         )
 
-        if not path:
-            return
+        if path:
+            self.open_pdf(path)
 
+    def open_pdf(self, path):
+        """Abre o PDF pelo caminho; usado pelo menu e pelo explorador de arquivos."""
         if not self._confirm_changes():
-            return
+            return False
 
         try:
             self.controller.open_pdf(Path(path))
@@ -100,9 +106,12 @@ class PdfIntegration:
 
             self.window.show_pdf_panel()
             self.close_action.setEnabled(True)
+            self.window.savePdfAction.setEnabled(True)
+            return True
 
         except Exception as error:
             self._show_error(str(error))
+            return False
 
     def _display_page(self, page, image_bytes):
         try:
@@ -192,6 +201,7 @@ class PdfIntegration:
         self.viewer.clear_document()
         self.window.hide_pdf_panel()
         self.close_action.setEnabled(False)
+        self.window.savePdfAction.setEnabled(False)
 
     def _show_error(self, message):
         QMessageBox.critical(
