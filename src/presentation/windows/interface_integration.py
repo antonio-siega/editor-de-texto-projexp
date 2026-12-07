@@ -1,11 +1,13 @@
-"""Liga explorador, barra de ferramentas, barra de status, temas e configurações à janela."""
+"""Liga explorador, barra de atividades, barra de status, temas e configurações à janela."""
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray
+from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
 from presentation.dialogs.settings_dialog import SettingsDialog
+from presentation.spellcheck.spell_checker_loader import SpellCheckerLoader
+from presentation.themes.icons import themed_icon
 from presentation.widgets.file_explorer_widget import FileExplorerWidget
 from presentation.widgets.status_bar_widget import StatusBarWidget
 from presentation.widgets.toolbar_widget import ToolbarWidget
@@ -29,8 +31,9 @@ class InterfaceIntegration:
         self.themeManager = themeManager
         self.editorIntegration = editorIntegration
         self.pdfIntegration = pdfIntegration
-        self.spellCheckerFactory = spellCheckerFactory
         self.availableLanguages = availableLanguages
+        self.spellCheckerLoader = SpellCheckerLoader(spellCheckerFactory, self.window)
+        self.spellCheckerLoader.loaded.connect(self.on_spell_checker_loaded)
 
         self.statusBarWidget = StatusBarWidget()
         self.window.setStatusBar(self.statusBarWidget)
@@ -42,6 +45,7 @@ class InterfaceIntegration:
         self.create_toolbar()
         self.connect_signals()
         self.apply_settings(self.settingsController.get_settings())
+        self.load_spell_checker()
         self.restore_session()
 
         # Registrado por último: só roda se editor e PDF já liberaram o fechamento.
@@ -50,18 +54,24 @@ class InterfaceIntegration:
     # ---------- montagem ----------
 
     def create_actions(self) -> None:
-        self.workspaceAction = QAction("Escolher &pasta de trabalho...", self.window)
+        self.workspaceAction = QAction(themed_icon("folder-open"), "Abrir &pasta de trabalho...", self.window)
         self.workspaceAction.triggered.connect(self.explorer.choose_workspace)
 
-        self.toggleExplorerAction = QAction("&Explorador de arquivos", self.window)
+        self.toggleExplorerAction = QAction(themed_icon("files"), "&Explorador de arquivos", self.window)
         self.toggleExplorerAction.setCheckable(True)
         self.toggleExplorerAction.setChecked(True)
         self.toggleExplorerAction.setShortcut(QKeySequence("Ctrl+Shift+E"))
         self.toggleExplorerAction.toggled.connect(self.explorer.setVisible)
 
-        self.settingsAction = QAction("&Configurações...", self.window)
+        self.settingsAction = QAction(themed_icon("settings"), "&Configurações...", self.window)
         self.settingsAction.setShortcut(QKeySequence("Ctrl+,"))
         self.settingsAction.triggered.connect(self.open_settings)
+
+        self.lineNumbersAction = QAction("&Números de linha", self.window)
+        self.lineNumbersAction.setCheckable(True)
+        self.lineNumbersAction.setShortcut(QKeySequence("Ctrl+Alt+L"))
+        self.lineNumbersAction.toggled.connect(self.set_line_numbers)
+        self.window.viewMenu.insertAction(self.window.fullScreenAction, self.lineNumbersAction)
 
         toolsMenu = self.window.menuBar().addMenu("&Ferramentas")
         toolsMenu.addAction(self.workspaceAction)
@@ -71,20 +81,25 @@ class InterfaceIntegration:
 
     def create_toolbar(self) -> None:
         window = self.window
+        for action, iconName in (
+            (window.newAction, "file-plus"),
+            (window.openAction, "file"),
+            (window.saveAction, "save"),
+            (self.pdfIntegration.open_action, "book"),
+            (window.toggleThemeAction, "theme"),
+        ):
+            action.setIcon(themed_icon(iconName))
         self.toolbar = ToolbarWidget(
-            [
-                [window.newAction, window.openAction, window.saveAction],
-                [self.pdfIntegration.open_action, window.savePdfAction],
-                [self.toggleExplorerAction, self.workspaceAction],
-                [window.toggleThemeAction, self.settingsAction],
-            ],
+            [self.toggleExplorerAction, self.workspaceAction, window.newAction, self.pdfIntegration.open_action],
+            [window.toggleThemeAction, self.settingsAction],
             window,
         )
-        window.addToolBar(self.toolbar)
+        window.addToolBar(Qt.ToolBarArea.LeftToolBarArea, self.toolbar)
 
     def connect_signals(self) -> None:
         self.explorer.workspace_change_requested.connect(self.appController.set_workspace)
         self.explorer.pdf_open_requested.connect(self.pdfIntegration.open_pdf)
+        self.explorer.document_open_requested.connect(self.editorIntegration.open_document)
         self.appController.workspace_changed.connect(self.show_workspace)
         self.appController.operation_failed.connect(self.show_error)
         self.settingsController.operation_failed.connect(self.statusBarWidget.show_message)
@@ -96,6 +111,10 @@ class InterfaceIntegration:
         self.statusBarWidget.set_word_count(editor.word_count())
         documentController = self.editorIntegration.controller
         documentController.document_loaded.connect(lambda document: self.appController.remember_document(document.path))
+        documentController.document_loaded.connect(
+            lambda document: self.statusBarWidget.set_document_info(document.is_plain_text)
+        )
+        self.statusBarWidget.set_document_info(documentController.document.is_plain_text)
         documentController.document_saved.connect(self.appController.remember_document)
 
         pdfController = self.pdfIntegration.controller
@@ -107,7 +126,7 @@ class InterfaceIntegration:
     # ---------- comportamento ----------
 
     def show_workspace(self, folder: str) -> None:
-        self.explorer.set_workspace(folder, len(self.appController.workspace_pdfs()))
+        self.explorer.set_workspace(folder)
         self.toggleExplorerAction.setChecked(True)
 
     def toggle_theme(self) -> None:
@@ -128,7 +147,7 @@ class InterfaceIntegration:
 
         settings = self.settingsController.get_settings()
         if settings.spell_language != previousLanguage:
-            self.editorIntegration.editor.set_spell_checker(self.spellCheckerFactory(settings.spell_language))
+            self.load_spell_checker()
         self.apply_settings(settings)
         if workspacePath and workspacePath != settings.workspace_path:
             self.appController.set_workspace(workspacePath)
@@ -140,6 +159,32 @@ class InterfaceIntegration:
         editor = self.editorIntegration.editor
         editor.set_default_font(settings.default_font_family, settings.default_font_size)
         editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+        editor.set_line_numbers_enabled(settings.show_line_numbers)
+        self.lineNumbersAction.blockSignals(True)
+        self.lineNumbersAction.setChecked(settings.show_line_numbers)
+        self.lineNumbersAction.blockSignals(False)
+
+    def set_line_numbers(self, enabled: bool) -> None:
+        self.editorIntegration.editor.set_line_numbers_enabled(enabled)
+        self.settingsController.update_setting("show_line_numbers", enabled)
+        self.settingsController.save_settings()
+
+    def load_spell_checker(self) -> None:
+        language = self.settingsController.get_settings().spell_language
+        self.statusBarWidget.show_message(f"Carregando dicionário {language}...")
+        self.spellCheckerLoader.load(language)
+
+    def on_spell_checker_loaded(self, language: str, spellChecker) -> None:
+        settings = self.settingsController.get_settings()
+        if language != settings.spell_language:
+            return  # o idioma mudou enquanto este dicionário carregava
+        editor = self.editorIntegration.editor
+        editor.set_spell_checker(spellChecker)
+        editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+        if spellChecker.is_available():
+            self.statusBarWidget.show_message(f"Dicionário {language} carregado")
+        else:
+            self.statusBarWidget.show_message(f"Verificação ortográfica indisponível: {spellChecker.reason}", 10000)
 
     def restore_session(self) -> None:
         geometry = self.settingsController.get_settings().window_geometry or {}

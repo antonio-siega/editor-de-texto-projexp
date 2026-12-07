@@ -60,3 +60,11 @@ def test_failed_save_keeps_document_modified(tmp_path: Path):
     controller.mark_modified(document)
     assert controller.save_document_as(document, blockingFile / "doc.html") is None
     assert document.is_modified
+
+
+def test_plain_text_save_as_keeps_extension(tmp_path: Path):
+    controller, _events = make_controller()
+    document = Document(html_content="linha\n", content_format="text")
+    assert controller.save_document_as(document, tmp_path / "notas.md").name == "notas.md"
+    assert controller.save_document_as(document, tmp_path / "rascunho").name == "rascunho.txt"
+    assert (tmp_path / "notas.md").read_text(encoding="utf-8") == "linha\n"

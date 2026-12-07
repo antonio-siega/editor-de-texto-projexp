@@ -40,3 +40,19 @@ def test_save_into_invalid_folder_raises_save_error(tmp_path: Path):
 
 def test_new_document_title():
     assert Document().title == "Sem título"
+
+
+def test_plain_text_files_keep_text_format(tmp_path: Path):
+    repository = HtmlDocumentRepository()
+    notesPath = tmp_path / "notas.md"
+    notesPath.write_bytes("﻿# Título\n".encode("utf-8"))  # com BOM, como o Bloco de Notas grava
+    document = repository.load(notesPath)
+    assert document.is_plain_text
+    assert document.html_content == "# Título\n"
+
+
+def test_binary_file_is_rejected(tmp_path: Path):
+    binaryPath = tmp_path / "foto.png"
+    binaryPath.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00")
+    with pytest.raises(DocumentFormatError):
+        HtmlDocumentRepository().load(binaryPath)

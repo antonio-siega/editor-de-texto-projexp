@@ -2,18 +2,16 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
+
+from infrastructure.filesystem.path_manager import resources_dir
 
 dictionaryEnvironmentVariable = "EDITOR_DICTIONARY_DIR"
 
 
 def bundled_dictionaries_dir() -> Path:
     """Pasta src/resources/dictionaries, inclusive dentro do executável do PyInstaller."""
-    bundleRoot = getattr(sys, "_MEIPASS", None)
-    if bundleRoot:
-        return Path(bundleRoot) / "resources" / "dictionaries"
-    return Path(__file__).resolve().parents[2] / "resources" / "dictionaries"
+    return resources_dir() / "dictionaries"
 
 
 class DictionaryManager:

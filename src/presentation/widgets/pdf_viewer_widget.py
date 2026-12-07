@@ -3,18 +3,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRect, QPointF, Signal
+from PySide6.QtCore import Qt, QPointF, Signal
 from PySide6.QtGui import QPixmap, QPainter, QColor, QKeySequence, QShortcut, QPolygonF
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QScrollArea, QSpinBox, QToolButton, QVBoxLayout,
+    QAbstractSpinBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+    QSpinBox, QToolButton, QVBoxLayout,
     QWidget, QInputDialog, QSizePolicy, QListWidget, QListWidgetItem,
     QTextBrowser, QSplitter,
 )
+import shiboken6
 
 from domain.models.pdf_document import PdfDocument
-from domain.models.pdf_geometry import PageGeometry, Rect, view_rect_to_pdf, view_point_to_pdf
+from domain.models.pdf_geometry import PageGeometry, Rect, view_point_to_pdf
 from domain.models.annotation import Annotation, AnnotationKind
 
 class PdfPageCanvas(QLabel):
@@ -277,7 +278,7 @@ class PDFViewerWidget(QWidget):
         self.scroll_area.setWidgetResizable(False)
         self.scroll_area.setAlignment(Qt.AlignCenter)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
-        self.scroll_area.setStyleSheet("QScrollArea { background: #e9edf4; }")
+        self.scroll_area.setStyleSheet("QScrollArea { background: palette(alternate-base); }")
         self.canvas = PdfPageCanvas()
         self.canvas.setText("Abra um PDF pelo explorador de arquivos.")
         self.canvas.setStyleSheet("QLabel { background: white; color: #64748b; }")
@@ -431,21 +432,28 @@ class PDFViewerWidget(QWidget):
 
     def _load_text_selection_document(self, path: Path) -> None:
         """Abre o mesmo PDF no mecanismo QtPdf, usado apenas para selecionar texto."""
-        if self._qt_pdf_document is not None:
-            self._qt_pdf_document.close()
-            self._qt_pdf_document.deleteLater()
+        self._release_text_document()
 
         pdf_document = QPdfDocument(self)
         self._qt_pdf_document = pdf_document
-        pdf_document.statusChanged.connect(
-            lambda _status, document=pdf_document: self._finish_text_document_load(document)
-        )
+        pdf_document.statusChanged.connect(self._finish_text_document_load)
         pdf_document.load(str(path))
         # O carregamento pode terminar imediatamente ou de forma assíncrona.
-        self._finish_text_document_load(pdf_document)
+        self._finish_text_document_load()
 
-    def _finish_text_document_load(self, pdf_document: QPdfDocument) -> None:
-        if pdf_document is not self._qt_pdf_document:
+    def _release_text_document(self) -> None:
+        """Fecha o QPdfDocument atual sem deixar o sinal statusChanged chamar um objeto já destruído."""
+        pdf_document = self._qt_pdf_document
+        self._qt_pdf_document = None
+        if pdf_document is None or not shiboken6.isValid(pdf_document):
+            return
+        pdf_document.statusChanged.disconnect(self._finish_text_document_load)
+        pdf_document.close()
+        pdf_document.deleteLater()
+
+    def _finish_text_document_load(self, _status=None) -> None:
+        pdf_document = self._qt_pdf_document
+        if pdf_document is None or not shiboken6.isValid(pdf_document):
             return
         if pdf_document.pageCount() > 0:
             self.canvas.set_selection_context(
@@ -508,10 +516,7 @@ class PDFViewerWidget(QWidget):
     def clear_document(self) -> None:
         self._document = None
         self._geometry = None
-        if self._qt_pdf_document is not None:
-            self._qt_pdf_document.close()
-            self._qt_pdf_document.deleteLater()
-            self._qt_pdf_document = None
+        self._release_text_document()
         self.canvas.set_selection_context(None, 0, self._scale)
         self._selection_rects.clear()
         self._annotations.clear()

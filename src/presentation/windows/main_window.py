@@ -81,6 +81,7 @@ class MainWindow(QMainWindow):
         fileMenu.addAction(self.quitAction)
 
         viewMenu = self.menuBar().addMenu("E&xibir")
+        self.viewMenu = viewMenu  # os módulos acrescentam suas opções de exibição aqui
         viewMenu.addAction(self.toggleThemeAction)
 
         self.fullScreenAction = QAction("Tela cheia", self)
@@ -106,9 +107,15 @@ class MainWindow(QMainWindow):
     # ---------- pontos de integração ----------
 
     def replace_panel(self, splitter: QSplitter, index: int, newWidget: QWidget):
-        """Troca o widget do painel mantendo posição e visibilidade."""
+        """Troca o widget do painel mantendo posição e visibilidade.
+
+        Usa isHidden() e não isVisible(): antes de a janela ser exibida,
+        isVisible() é False para todos os painéis e o novo widget ficaria oculto.
+        O estado é lido antes da troca, porque replaceWidget() oculta o widget antigo.
+        """
+        wasHidden = splitter.widget(index).isHidden()
         oldWidget = splitter.replaceWidget(index, newWidget)
-        newWidget.setVisible(oldWidget.isVisible())
+        newWidget.setHidden(wasHidden)
         oldWidget.deleteLater()
 
     def set_explorer_widget(self, explorerWidget: QWidget):

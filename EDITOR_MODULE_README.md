@@ -15,9 +15,10 @@ Arquivos novos para o editor (Integrante 1), organizados na mesma estrutura
   `document_saved` e `operation_failed`.
 - `HtmlDocumentRepository` com `load`, `save` e `exists`, em UTF-8 e com
   gravação atômica.
-- Verificação ortográfica com CyHunspell: sublinhado vermelho, sugestões no
-  botão direito, "Adicionar ao dicionário" (vale para a sessão, como define a
-  especificação) e "Ignorar".
+- Verificação ortográfica com Spylls (Hunspell em Python puro, instala no
+  Windows sem compilar): sublinhado vermelho, sugestões no botão direito,
+  "Adicionar ao dicionário" (vale para a sessão, como define a especificação)
+  e "Ignorar".
 - `EditorIntegration`, que liga o editor às ações Novo, Abrir, Salvar e
   Salvar como da `MainWindow` e pede confirmação antes de fechar com
   alterações não salvas.
@@ -29,9 +30,9 @@ Arquivos novos para o editor (Integrante 1), organizados na mesma estrutura
 pip install -r requirements-editor.txt
 ```
 
-Coloque `pt_BR.dic` e `pt_BR.aff` em `src/resources/dictionaries/`. Sem eles,
-ou sem o CyHunspell instalado, o editor funciona normalmente, só sem a
-verificação ortográfica.
+O dicionário `pt_BR` (LibreOffice/VERO) já está em
+`src/resources/dictionaries/`. Sem ele, ou sem o Spylls instalado, o editor
+funciona normalmente, só sem a verificação ortográfica.
 
 ## Testes
 

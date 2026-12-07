@@ -17,6 +17,7 @@ class AppSettings:
     default_font_size: int = 12
     spell_language: str = "pt_BR"
     spellcheck_enabled: bool = True
+    show_line_numbers: bool = True
     last_document_path: str | None = None
     window_geometry: dict | None = None
 

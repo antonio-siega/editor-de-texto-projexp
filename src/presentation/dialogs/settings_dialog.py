@@ -42,6 +42,9 @@ class SettingsDialog(QDialog):
         workspaceRow.addWidget(browseButton)
 
         self.fontCombo = QFontComboBox()
+        # Lista para escolher, sem precisar digitar o nome da fonte.
+        self.fontCombo.setEditable(False)
+        self.fontCombo.setMaxVisibleItems(14)
         self.fontCombo.setCurrentFont(QFont(settings.default_font_family))
         self.fontSizeSpin = QSpinBox()
         self.fontSizeSpin.setRange(6, 96)
@@ -49,6 +52,8 @@ class SettingsDialog(QDialog):
 
         self.spellcheckCheck = QCheckBox("Ativar verificação ortográfica")
         self.spellcheckCheck.setChecked(settings.spellcheck_enabled)
+        self.lineNumbersCheck = QCheckBox("Mostrar números de linha")
+        self.lineNumbersCheck.setChecked(settings.show_line_numbers)
         self.languageCombo = QComboBox()
         self.languageCombo.addItems(sorted(set(availableLanguages) | {settings.spell_language}))
         self.languageCombo.setCurrentText(settings.spell_language)
@@ -60,6 +65,7 @@ class SettingsDialog(QDialog):
         form.addRow("Pasta de trabalho:", workspaceRow)
         form.addRow("Fonte padrão:", self.fontCombo)
         form.addRow("Tamanho padrão:", self.fontSizeSpin)
+        form.addRow("", self.lineNumbersCheck)
         form.addRow("", self.spellcheckCheck)
         form.addRow("Idioma do dicionário:", self.languageCombo)
 
@@ -84,5 +90,6 @@ class SettingsDialog(QDialog):
             "default_font_family": self.fontCombo.currentFont().family(),
             "default_font_size": self.fontSizeSpin.value(),
             "spellcheck_enabled": self.spellcheckCheck.isChecked(),
+            "show_line_numbers": self.lineNumbersCheck.isChecked(),
             "spell_language": self.languageCombo.currentText(),
         }

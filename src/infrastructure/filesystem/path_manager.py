@@ -8,6 +8,18 @@ from pathlib import Path
 applicationDirName = "EditorAcademico"
 
 
+def resources_dir() -> Path:
+    """Pasta src/resources, inclusive dentro do executável do PyInstaller."""
+    bundleRoot = getattr(sys, "_MEIPASS", None)
+    if bundleRoot:
+        return Path(bundleRoot) / "resources"
+    return Path(__file__).resolve().parents[2] / "resources"
+
+
+def application_icon_file() -> Path:
+    return resources_dir() / "icons" / "app.ico"
+
+
 def user_config_dir() -> Path:
     """Pasta de configuração do usuário (nunca a pasta de instalação)."""
     if sys.platform.startswith("win"):

@@ -43,7 +43,7 @@ Entregáveis:
 
 Frente 4 — Ortografia e configurações
 Responsabilidades:
-- Integrar CyHunspell.
+- Integrar o Spylls.
 - Preparar o dicionário português brasileiro.
 - Implementar a identificação de palavras incorretas.
 - Implementar o destaque visual.

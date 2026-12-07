@@ -8,22 +8,45 @@ integração, no mesmo padrão da `PdfIntegration`:
 |---|---|---|
 | `EditorIntegration` | `presentation/windows/editor_integration.py` | `EditorWidget`, `DocumentController`, ações Novo/Abrir/Salvar/Salvar como |
 | `PdfIntegration` | `presentation/windows/pdf_integration.py` | `PDFViewerWidget`, `PdfController`, menu PDF |
-| `InterfaceIntegration` | `presentation/windows/interface_integration.py` | explorador, barra de ferramentas, barra de status, temas e configurações |
+| `InterfaceIntegration` | `presentation/windows/interface_integration.py` | explorador, barra de atividades, barra de status, temas e configurações |
 
-A `MainWindow` não foi alterada: os módulos usam os pontos de integração que
-ela já oferece (`set_editor_widget`, `set_pdf_viewer_widget`,
-`set_explorer_widget`, `add_close_validator`, `update_window_title` e as ações
-públicas).
+Os módulos usam os pontos de integração da `MainWindow` (`set_editor_widget`,
+`set_pdf_viewer_widget`, `set_explorer_widget`, `add_close_validator`,
+`update_window_title`, as ações públicas e `viewMenu`, onde a interface
+acrescenta a opção "Números de linha").
+
+Ícones: o ícone do sistema fica em `src/resources/icons/app.ico` (janela,
+barra de tarefas e executável). Os ícones coloridos de arquivos e pastas do
+explorador são desenhados em `presentation/themes/file_icons.py`; para um
+novo tipo, basta incluir a extensão em `fileTypes` ou a pasta em `folderColors`.
+
+Realce de sintaxe: arquivos de código e Markdown abertos como texto recebem
+cores conforme a extensão. As regras ficam em `domain/code_syntax.py` (sem Qt,
+testadas em `tests/unit/test_code_syntax.py`) e as cores em `syntaxColors`
+(`theme_manager.py`). O `SpellHighlighter` aplica as duas coisas, porque um
+documento do Qt aceita um único realce; em código, o corretor só verifica
+os comentários.
 
 ## Fluxos
 
-- Explorador: `FileExplorerWidget.pdf_open_requested(path)` chama
-  `PdfIntegration.open_pdf(path)`. O explorador não abre arquivos.
+- Explorador: mostra todos os arquivos da pasta de trabalho. Ao ativar um
+  arquivo (duplo clique ou Enter), `pdf_open_requested(path)` chama
+  `PdfIntegration.open_pdf(path)` e `document_open_requested(path)` chama
+  `EditorIntegration.open_document(path)`. O explorador não abre arquivos.
+  Isso amplia a seção 6.7 da especificação, que previa só PDFs no MVP.
+- Documentos: `.html`/`.htm` abrem com formatação; os demais arquivos de texto
+  UTF-8 (`.txt`, `.md`, código) abrem como texto simples
+  (`Document.content_format == "text"`) e são salvos sem HTML. Arquivos
+  binários ou acima de 20 MB mostram um aviso.
 - Pasta de trabalho: `FileExplorerWidget.workspace_change_requested` passa
   pelo `AppController.set_workspace`, que valida a pasta, grava no JSON e
   emite `workspace_changed`.
 - Tema: a ação "Alternar tema" (Ctrl+Shift+T) chama o `ThemeManager` e grava
-  a escolha.
+  a escolha. Os dois temas usam a mesma folha `presentation/themes/theme.qss`;
+  as cores ficam em `theme_manager.themeColors`. Os ícones
+  (`presentation/themes/icons.py`) são desenhados na cor do tema atual.
+- Barra de atividades: o `ToolbarWidget` fica na lateral esquerda, só com
+  ícones, como nos editores de código; as ações continuam nos menus.
 - Fechamento: editor e PDF registram validadores; se o usuário cancelar em
   qualquer um, a janela não fecha. Depois disso a geometria da janela é salva.
 
@@ -48,10 +71,10 @@ avisa.
 
 ```bash
 pip install -r requirements.txt
-PYTHONPATH=src pytest -q
+pytest -q
 ```
 
-PowerShell: `$env:PYTHONPATH="src"; pytest -q`
+O `pytest.ini` já coloca `src` no caminho de importação.
 
 ## Executável
 
