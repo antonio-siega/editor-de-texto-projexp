@@ -1,7 +1,8 @@
-"""Verificação ortográfica com CyHunspell."""
+"""Verificação ortográfica com Spylls (Hunspell em Python puro, instala em qualquer sistema)."""
 from __future__ import annotations
 
 import logging
+from itertools import islice
 
 from infrastructure.spellcheck.dictionary_manager import DictionaryManager
 
@@ -12,19 +13,17 @@ maxSuggestions = 6
 
 
 class SpellCheckerUnavailableError(Exception):
-    """CyHunspell não está instalado ou o dicionário não foi encontrado."""
+    """Spylls não está instalado ou o dicionário não foi encontrado."""
 
 
-class CyHunspellService:
-    """Carrega o Hunspell uma única vez e reaproveita a instância."""
+class SpyllsService:
+    """Carrega o dicionário uma única vez e guarda em cache as palavras já verificadas."""
 
     def __init__(self, language: str = defaultLanguage, dictionaryManager: DictionaryManager | None = None) -> None:
         try:
-            from hunspell import Hunspell
+            from spylls.hunspell import Dictionary
         except ImportError as error:
-            raise SpellCheckerUnavailableError(
-                "CyHunspell não está instalado (pip install cyhunspell)."
-            ) from error
+            raise SpellCheckerUnavailableError("Spylls não está instalado (pip install spylls).") from error
 
         manager = dictionaryManager or DictionaryManager()
         dictionaryDir = manager.find_dictionary_dir(language)
@@ -33,39 +32,48 @@ class CyHunspellService:
                 f"Dicionário {language}.dic/{language}.aff não encontrado em src/resources/dictionaries."
             )
 
+        try:
+            # from_files recebe o caminho sem extensão e lê o .dic e o .aff.
+            self.dictionary = Dictionary.from_files(str(dictionaryDir / language))
+        except Exception as error:  # noqa: BLE001 - dicionário corrompido não pode derrubar o editor
+            raise SpellCheckerUnavailableError(f"Não foi possível carregar o dicionário {language}: {error}") from error
+
         self.language = language
-        self.hunspell = Hunspell(language, hunspell_data_dir=str(dictionaryDir))
+        self.addedWords: set[str] = set()
         self.resultCache: dict[str, bool] = {}
 
     def is_available(self) -> bool:
-        return self.hunspell is not None
+        return self.dictionary is not None
 
     def is_correct(self, word: str) -> bool:
         cachedResult = self.resultCache.get(word)
         if cachedResult is not None:
             return cachedResult
-        isCorrect = self.hunspell.spell(word)
+        isCorrect = word in self.addedWords or self.dictionary.lookup(word)
         if not isCorrect and "-" in word:
             # Palavras compostas ("guarda-chuva", "fazê-lo"): aceita se todas as partes forem válidas.
             wordParts = [part for part in word.split("-") if part]
-            isCorrect = bool(wordParts) and all(self.hunspell.spell(part) for part in wordParts)
+            isCorrect = bool(wordParts) and all(self.dictionary.lookup(part) for part in wordParts)
         self.resultCache[word] = isCorrect
         return isCorrect
 
     def suggest(self, word: str) -> list[str]:
-        return list(self.hunspell.suggest(word))[:maxSuggestions]
+        # suggest() é um gerador; islice evita calcular sugestões que não serão exibidas.
+        return list(islice(self.dictionary.suggest(word), maxSuggestions))
 
     def add_word(self, word: str) -> None:
-        self.hunspell.add(word)
+        """Aceita a palavra durante a sessão atual."""
+        self.addedWords.add(word)
         self.resultCache[word] = True
 
     def close(self) -> None:
         self.resultCache.clear()
-        self.hunspell = None
+        self.addedWords.clear()
+        self.dictionary = None
 
 
 class NullSpellChecker:
-    """Usado quando o CyHunspell não está disponível: o editor funciona sem verificação."""
+    """Usado quando o Spylls ou o dicionário não estão disponíveis: o editor funciona sem verificação."""
 
     def __init__(self, reason: str = "") -> None:
         self.reason = reason
@@ -87,9 +95,9 @@ class NullSpellChecker:
 
 
 def create_spell_checker(language: str = defaultLanguage, dictionaryManager: DictionaryManager | None = None):
-    """Devolve o CyHunspellService ou, se não for possível, um NullSpellChecker."""
+    """Devolve o SpyllsService ou, se não for possível, um NullSpellChecker."""
     try:
-        return CyHunspellService(language, dictionaryManager)
+        return SpyllsService(language, dictionaryManager)
     except SpellCheckerUnavailableError as error:
         logger.warning("Verificação ortográfica desativada: %s", error)
         return NullSpellChecker(str(error))

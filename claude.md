@@ -20,7 +20,7 @@ Utilize única e exclusivamente a biblioteca PyMuPDF para operações relacionad
 
 ## Identificação de erros e correção ortográfica
 
-Utilize única e exclusivamente a biblioteca cyhunspell para a identificação de erros e correção ortográfica a não ser que o contrário seja solicitado.
+Utilize única e exclusivamente a biblioteca spylls para a identificação de erros e correção ortográfica a não ser que o contrário seja solicitado.
 
 ## Armazenamento das opções de configuração do usuário
 

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from application.document_controller import DocumentController
 from infrastructure.persistence.html_document_repository import HtmlDocumentRepository
-from infrastructure.spellcheck.cyhunspell_service import create_spell_checker
+from infrastructure.spellcheck.spylls_service import create_spell_checker
 from presentation.widgets.editor_widget import EditorWidget
 
 documentFilter = "Documentos HTML (*.html *.htm)"

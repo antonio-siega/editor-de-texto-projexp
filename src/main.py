@@ -9,7 +9,7 @@ from application.app_controller import AppController
 from application.settings_controller import SettingsController
 from infrastructure.filesystem.file_system_service import FileSystemService
 from infrastructure.persistence.json_settings_repository import JsonSettingsRepository
-from infrastructure.spellcheck.cyhunspell_service import create_spell_checker
+from infrastructure.spellcheck.spylls_service import create_spell_checker
 from infrastructure.spellcheck.dictionary_manager import DictionaryManager
 from presentation.themes.theme_manager import ThemeManager
 from presentation.windows.editor_integration import EditorIntegration

@@ -28,8 +28,11 @@ QComboBox QAbstractItemView { background: #2d2d30; color: #e0e0e0; selection-bac
 QPushButton, QToolButton { background: #3c3c3c; color: #e0e0e0; border: 1px solid #555555; border-radius: 4px; padding: 4px 10px; }
 QPushButton:hover, QToolButton:hover { background: #45494e; border-color: #007acc; }
 QToolButton:checked { background: #094771; }
+QPushButton:disabled, QToolButton:disabled { color: #6a6a6a; background: #2d2d30; }
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color: #6a6a6a; background: #2d2d30; }
 
-QLabel, QCheckBox, QGroupBox { color: #e0e0e0; }
+QLabel, QCheckBox, QRadioButton, QGroupBox { color: #e0e0e0; }
+QCheckBox:disabled, QLabel:disabled { color: #6a6a6a; }
 
 QStatusBar { background: #007acc; color: #ffffff; }
 QStatusBar QLabel { color: #ffffff; padding: 0 8px; }
@@ -39,6 +42,7 @@ QMenuBar::item:selected { background: #3e3e42; }
 QMenu { background: #2d2d30; color: #e0e0e0; border: 1px solid #454545; }
 QMenu::item { padding: 5px 24px 5px 20px; }
 QMenu::item:selected { background: #094771; color: #ffffff; }
+QMenu::item:disabled { color: #6a6a6a; }
 QMenu::separator { height: 1px; background: #454545; margin: 4px 8px; }
 
 QScrollBar:vertical { background: #252526; width: 12px; }
