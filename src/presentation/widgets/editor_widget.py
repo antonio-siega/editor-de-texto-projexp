@@ -5,7 +5,7 @@ save_requested; a gravação é feita pelo DocumentController.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from domain.code_syntax import Language
 from domain.interfaces.spell_checker import SpellChecker
 from domain.word_tokenizer import find_words
 from presentation.spellcheck.spell_highlighter import SpellHighlighter
@@ -75,6 +76,11 @@ class SpellCheckTextEdit(QTextEdit):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self.place_line_number_area()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            self.highlighter.refresh_colors()
 
     def set_spell_checker(self, spellChecker: SpellChecker) -> None:
         self.spellChecker = spellChecker
@@ -206,15 +212,17 @@ class EditorWidget(QWidget):
     def set_html(self, html: str) -> None:
         """Substitui o conteúdo e marca o documento como não modificado."""
         self.set_plain_text_mode(False)
+        self.textEdit.highlighter.set_language(None)
         self.textEdit.setHtml(html)
         self.finish_loading()
 
     def get_plain_text(self) -> str:
         return self.textEdit.toPlainText()
 
-    def set_plain_text(self, text: str) -> None:
-        """Abre texto simples: sem formatação, com fonte monoespaçada."""
+    def set_plain_text(self, text: str, language: Language | None = None) -> None:
+        """Abre texto simples: sem formatação, com fonte monoespaçada e cores de sintaxe se for código."""
         self.set_plain_text_mode(True)
+        self.set_language(language)
         # Sem isso, o texto herdaria a formatação do último documento (ex.: um título em negrito).
         self.textEdit.clear()
         self.textEdit.setCurrentCharFormat(QTextCharFormat())
@@ -233,6 +241,9 @@ class EditorWidget(QWidget):
             control.setEnabled(not enabled)
         # A fonte muda entre os modos, então a largura da coluna de números também.
         self.textEdit.set_line_numbers_visible(self.lineNumbersEnabled)
+
+    def set_language(self, language: Language | None) -> None:
+        self.textEdit.highlighter.set_language(language)
 
     def set_line_numbers_enabled(self, enabled: bool) -> None:
         self.lineNumbersEnabled = enabled

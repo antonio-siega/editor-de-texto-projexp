@@ -47,6 +47,23 @@ themeColors = {
 }
 
 
+# Cores do realce de sintaxe (arquivos de código e Markdown), por tipo de trecho.
+syntaxColors = {
+    "light": {
+        "keyword": "#0000ff", "control": "#af00db", "constant": "#0000ff", "type": "#267f99",
+        "function": "#795e26", "string": "#a31515", "number": "#098658", "comment": "#008000",
+        "decorator": "#795e26", "tag": "#800000", "attribute": "#e50000", "property": "#0451a5",
+        "heading": "#0451a5", "emphasis": "#1f1f1f", "code": "#a31515", "link": "#006ab1",
+    },
+    "dark": {
+        "keyword": "#569cd6", "control": "#c586c0", "constant": "#569cd6", "type": "#4ec9b0",
+        "function": "#dcdcaa", "string": "#ce9178", "number": "#b5cea8", "comment": "#6a9955",
+        "decorator": "#dcdcaa", "tag": "#569cd6", "attribute": "#9cdcfe", "property": "#9cdcfe",
+        "heading": "#569cd6", "emphasis": "#e6e6e6", "code": "#ce9178", "link": "#3794ff",
+    },
+}
+
+
 def themes_dir() -> Path:
     bundleRoot = getattr(sys, "_MEIPASS", None)
     if bundleRoot:

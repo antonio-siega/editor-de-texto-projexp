@@ -91,3 +91,22 @@ def test_plain_text_does_not_inherit_previous_formatting(tmp_path: Path):
     assert not charFormat.font().bold()
     assert charFormat.fontPointSize() in (0, editor.plainTextFont.pointSizeF())
     window.close()
+
+
+def test_code_files_get_syntax_colors(tmp_path: Path):
+    app = get_app()
+    window = build_main_window(app, JsonSettingsRepository(tmp_path / "settings.json"))
+    scriptPath = tmp_path / "analise.py"
+    scriptPath.write_text("def media(valores):\n    return sum(valores)\n", encoding="utf-8")
+
+    window.interface_integration.explorer.document_open_requested.emit(str(scriptPath))
+    editor = window.editor_integration.editor
+    assert editor.textEdit.highlighter.language is not None
+    firstBlock = editor.textEdit.document().firstBlock()
+    coloredRanges = {(item.start, item.length) for item in firstBlock.layout().formats()}
+    assert (0, 3) in coloredRanges  # "def"
+
+    # Um documento HTML aberto depois não mantém as cores de código.
+    editor.set_html("<p>Texto</p>")
+    assert editor.textEdit.highlighter.language is None
+    window.close()

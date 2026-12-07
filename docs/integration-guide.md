@@ -20,6 +20,13 @@ barra de tarefas e executável). Os ícones coloridos de arquivos e pastas do
 explorador são desenhados em `presentation/themes/file_icons.py`; para um
 novo tipo, basta incluir a extensão em `fileTypes` ou a pasta em `folderColors`.
 
+Realce de sintaxe: arquivos de código e Markdown abertos como texto recebem
+cores conforme a extensão. As regras ficam em `domain/code_syntax.py` (sem Qt,
+testadas em `tests/unit/test_code_syntax.py`) e as cores em `syntaxColors`
+(`theme_manager.py`). O `SpellHighlighter` aplica as duas coisas, porque um
+documento do Qt aceita um único realce; em código, o corretor só verifica
+comentários e strings.
+
 ## Fluxos
 
 - Explorador: mostra todos os arquivos da pasta de trabalho. Ao ativar um

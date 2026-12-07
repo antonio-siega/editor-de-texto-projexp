@@ -42,6 +42,9 @@ class SettingsDialog(QDialog):
         workspaceRow.addWidget(browseButton)
 
         self.fontCombo = QFontComboBox()
+        # Lista para escolher, sem precisar digitar o nome da fonte.
+        self.fontCombo.setEditable(False)
+        self.fontCombo.setMaxVisibleItems(14)
         self.fontCombo.setCurrentFont(QFont(settings.default_font_family))
         self.fontSizeSpin = QSpinBox()
         self.fontSizeSpin.setRange(6, 96)

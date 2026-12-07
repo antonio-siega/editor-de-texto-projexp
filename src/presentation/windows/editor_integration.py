@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from application.document_controller import DocumentController
+from domain.code_syntax import language_for_path
 from infrastructure.persistence.html_document_repository import HtmlDocumentRepository
 from infrastructure.spellcheck.spylls_service import NullSpellChecker
 from presentation.widgets.editor_widget import EditorWidget
@@ -106,13 +107,16 @@ class EditorIntegration:
 
     def on_document_loaded(self, document) -> None:
         if document.is_plain_text:
-            self.editor.set_plain_text(document.html_content)
+            self.editor.set_plain_text(document.html_content, language_for_path(document.path))
         else:
             self.editor.set_html(document.html_content)
         self.update_title()
 
     def on_document_saved(self, path: str) -> None:
         self.editor.set_modified(False)
+        if self.controller.document.is_plain_text:
+            # "Salvar como" com outra extensão troca as cores de sintaxe.
+            self.editor.set_language(language_for_path(Path(path)))
         self.update_title()
         self.window.statusBar().showMessage(f"Documento salvo: {Path(path).name}", 4000)
 
