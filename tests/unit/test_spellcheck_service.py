@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -51,3 +52,49 @@ def test_portuguese_dictionary_when_installed():
     assert checker.is_available()
     assert checker.is_correct("coração")
     assert not checker.is_correct("coraçao")
+
+
+class SlowDictionary:
+    """Gera uma sugestão rápida e depois fica "pensando", como o Spylls em palavras difíceis."""
+
+    def lookup(self, word: str) -> bool:
+        return False
+
+    def suggest(self, word: str):
+        yield "rapida"
+        while True:
+            self.keep_working()
+
+    def keep_working(self) -> None:
+        pass
+
+
+def test_suggestions_respect_time_limit(monkeypatch):
+    from infrastructure.spellcheck import spylls_service
+
+    monkeypatch.setattr(spylls_service, "suggestionTimeLimit", 0.2)
+    checker = SpyllsService.__new__(SpyllsService)
+    checker.dictionary = SlowDictionary()
+    startTime = time.perf_counter()
+    assert checker.suggest("palavra") == ["rapida"]
+    assert time.perf_counter() - startTime < 1.0
+
+
+def test_loader_delivers_spell_checker_on_ui_thread(tmp_path: Path):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import QCoreApplication
+
+    from presentation.spellcheck.spell_checker_loader import SpellCheckerLoader
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    received = []
+    loader = SpellCheckerLoader(lambda language: NullSpellChecker(language))
+    loader.loaded.connect(lambda language, checker: received.append((language, checker)))
+    loader.load("pt_BR")
+    for _attempt in range(200):
+        QCoreApplication.processEvents()
+        if received:
+            break
+        time.sleep(0.01)
+    assert received and received[0][0] == "pt_BR"
+    assert isinstance(received[0][1], NullSpellChecker)

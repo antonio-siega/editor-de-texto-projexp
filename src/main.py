@@ -9,7 +9,7 @@ from application.app_controller import AppController
 from application.settings_controller import SettingsController
 from infrastructure.filesystem.file_system_service import FileSystemService
 from infrastructure.persistence.json_settings_repository import JsonSettingsRepository
-from infrastructure.spellcheck.spylls_service import create_spell_checker
+from infrastructure.spellcheck.spylls_service import NullSpellChecker, create_spell_checker
 from infrastructure.spellcheck.dictionary_manager import DictionaryManager
 from presentation.themes.theme_manager import ThemeManager
 from presentation.windows.editor_integration import EditorIntegration
@@ -28,8 +28,8 @@ def build_main_window(app, settingsRepository=None):
 
     janela = mw.MainWindow()
 
-    # Integra o editor de texto e o corretor ortográfico.
-    janela.editor_integration = EditorIntegration(janela, create_spell_checker(settings.spell_language))
+    # Integra o editor de texto; o corretor é carregado em segundo plano pela InterfaceIntegration.
+    janela.editor_integration = EditorIntegration(janela, NullSpellChecker("Carregando dicionário..."))
 
     # Integra o módulo de visualização de PDFs.
     janela.pdf_integration = PdfIntegration(janela)

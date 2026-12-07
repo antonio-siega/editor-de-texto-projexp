@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import logging
-from itertools import islice
+import sys
+import threading
 
 from infrastructure.spellcheck.dictionary_manager import DictionaryManager
 
@@ -10,10 +11,27 @@ logger = logging.getLogger(__name__)
 
 defaultLanguage = "pt_BR"
 maxSuggestions = 6
+# As melhores sugestões saem em milissegundos; as etapas finais do Spylls podem levar
+# vários segundos. O menu mostra o que foi encontrado dentro deste prazo.
+suggestionTimeLimit = 0.8
 
 
 class SpellCheckerUnavailableError(Exception):
     """Spylls não está instalado ou o dicionário não foi encontrado."""
+
+
+class SuggestionsCancelled(Exception):
+    """Interrompe a busca de sugestões quando o prazo termina."""
+
+
+def ignore_cancelled_suggestions(unraisable, previousHook=sys.unraisablehook) -> None:
+    """A interrupção também atinge geradores internos do Spylls ao serem fechados;
+    o Python avisaria "Exception ignored" no console, o que aqui é esperado."""
+    if not isinstance(unraisable.exc_value, SuggestionsCancelled):
+        previousHook(unraisable)
+
+
+sys.unraisablehook = ignore_cancelled_suggestions
 
 
 class SpyllsService:
@@ -58,8 +76,36 @@ class SpyllsService:
         return isCorrect
 
     def suggest(self, word: str) -> list[str]:
-        # suggest() é um gerador; islice evita calcular sugestões que não serão exibidas.
-        return list(islice(self.dictionary.suggest(word), maxSuggestions))
+        suggestions: list[str] = []
+        stopEvent = threading.Event()
+
+        def stop_when_requested(_frame, _event, _arg):
+            # Chamado a cada função Python executada nesta thread: encerra a busca
+            # assim que o prazo termina, sem deixar a thread ocupando o processador.
+            if stopEvent.is_set():
+                raise SuggestionsCancelled
+            return None
+
+        def collect_suggestions() -> None:
+            sys.settrace(stop_when_requested)
+            try:
+                for suggestion in self.dictionary.suggest(word):
+                    suggestions.append(suggestion)
+                    if len(suggestions) >= maxSuggestions:
+                        return
+            except SuggestionsCancelled:
+                pass
+            except Exception:  # noqa: BLE001 - falha nas sugestões não pode derrubar o menu
+                logger.exception("Erro ao gerar sugestões para %r", word)
+            finally:
+                sys.settrace(None)
+
+        worker = threading.Thread(target=collect_suggestions, daemon=True)
+        worker.start()
+        worker.join(suggestionTimeLimit)
+        stopEvent.set()
+        worker.join(suggestionTimeLimit)
+        return list(suggestions)
 
     def add_word(self, word: str) -> None:
         """Aceita a palavra durante a sessão atual."""

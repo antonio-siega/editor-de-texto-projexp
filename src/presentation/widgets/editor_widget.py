@@ -221,6 +221,7 @@ class EditorWidget(QWidget):
     def build_toolbar(self) -> None:
         self.fontCombo = QFontComboBox(self.toolBar)
         self.fontCombo.setToolTip("Fonte")
+        self.fontCombo.setMaximumWidth(170)  # deixa espaço para os botões de formatação
         self.fontCombo.currentFontChanged.connect(lambda font: self.set_font_family(font.family()))
         self.toolBar.addWidget(self.fontCombo)
 

@@ -10,6 +10,7 @@ sourceDir = projectRoot / "src"
 dataFiles = [
     (str(sourceDir / "presentation" / "themes" / "light.qss"), "presentation/themes"),
     (str(sourceDir / "presentation" / "themes" / "dark.qss"), "presentation/themes"),
+    (str(sourceDir / "presentation" / "themes" / "toolbar_more_dark.svg"), "presentation/themes"),
 ]
 # Dicionários pt_BR.dic e pt_BR.aff, quando presentes.
 for dictionaryFile in (sourceDir / "resources" / "dictionaries").glob("*"):

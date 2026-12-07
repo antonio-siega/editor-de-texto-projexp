@@ -6,6 +6,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
 from presentation.dialogs.settings_dialog import SettingsDialog
+from presentation.spellcheck.spell_checker_loader import SpellCheckerLoader
 from presentation.widgets.file_explorer_widget import FileExplorerWidget
 from presentation.widgets.status_bar_widget import StatusBarWidget
 from presentation.widgets.toolbar_widget import ToolbarWidget
@@ -29,8 +30,9 @@ class InterfaceIntegration:
         self.themeManager = themeManager
         self.editorIntegration = editorIntegration
         self.pdfIntegration = pdfIntegration
-        self.spellCheckerFactory = spellCheckerFactory
         self.availableLanguages = availableLanguages
+        self.spellCheckerLoader = SpellCheckerLoader(spellCheckerFactory, self.window)
+        self.spellCheckerLoader.loaded.connect(self.on_spell_checker_loaded)
 
         self.statusBarWidget = StatusBarWidget()
         self.window.setStatusBar(self.statusBarWidget)
@@ -42,6 +44,7 @@ class InterfaceIntegration:
         self.create_toolbar()
         self.connect_signals()
         self.apply_settings(self.settingsController.get_settings())
+        self.load_spell_checker()
         self.restore_session()
 
         # Registrado por último: só roda se editor e PDF já liberaram o fechamento.
@@ -128,7 +131,7 @@ class InterfaceIntegration:
 
         settings = self.settingsController.get_settings()
         if settings.spell_language != previousLanguage:
-            self.editorIntegration.editor.set_spell_checker(self.spellCheckerFactory(settings.spell_language))
+            self.load_spell_checker()
         self.apply_settings(settings)
         if workspacePath and workspacePath != settings.workspace_path:
             self.appController.set_workspace(workspacePath)
@@ -140,6 +143,23 @@ class InterfaceIntegration:
         editor = self.editorIntegration.editor
         editor.set_default_font(settings.default_font_family, settings.default_font_size)
         editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+
+    def load_spell_checker(self) -> None:
+        language = self.settingsController.get_settings().spell_language
+        self.statusBarWidget.show_message(f"Carregando dicionário {language}...")
+        self.spellCheckerLoader.load(language)
+
+    def on_spell_checker_loaded(self, language: str, spellChecker) -> None:
+        settings = self.settingsController.get_settings()
+        if language != settings.spell_language:
+            return  # o idioma mudou enquanto este dicionário carregava
+        editor = self.editorIntegration.editor
+        editor.set_spell_checker(spellChecker)
+        editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+        if spellChecker.is_available():
+            self.statusBarWidget.show_message(f"Dicionário {language} carregado")
+        else:
+            self.statusBarWidget.show_message(f"Verificação ortográfica indisponível: {spellChecker.reason}", 10000)
 
     def restore_session(self) -> None:
         geometry = self.settingsController.get_settings().window_geometry or {}

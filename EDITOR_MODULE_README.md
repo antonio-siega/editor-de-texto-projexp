@@ -30,9 +30,9 @@ Arquivos novos para o editor (Integrante 1), organizados na mesma estrutura
 pip install -r requirements-editor.txt
 ```
 
-Coloque `pt_BR.dic` e `pt_BR.aff` em `src/resources/dictionaries/`. Sem eles,
-ou sem o Spylls instalado, o editor funciona normalmente, só sem a
-verificação ortográfica.
+O dicionário `pt_BR` (LibreOffice/VERO) já está em
+`src/resources/dictionaries/`. Sem ele, ou sem o Spylls instalado, o editor
+funciona normalmente, só sem a verificação ortográfica.
 
 ## Testes
 

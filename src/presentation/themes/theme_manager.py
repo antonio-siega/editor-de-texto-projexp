@@ -89,7 +89,9 @@ class ThemeManager(QObject):
         self.application.setPalette(create_palette(themeName))
         styleFile = themes_dir() / f"{themeName}.qss"
         try:
-            self.application.setStyleSheet(styleFile.read_text(encoding="utf-8"))
+            styleSheet = styleFile.read_text(encoding="utf-8")
+            # url() no .qss é relativo à pasta atual do processo; usa o caminho absoluto dos temas.
+            self.application.setStyleSheet(styleSheet.replace("@THEMES_DIR@", themes_dir().as_posix()))
         except OSError as error:
             logger.warning("Folha de estilo não encontrada: %s", error)
             self.application.setStyleSheet("")

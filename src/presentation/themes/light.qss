@@ -54,3 +54,7 @@ QScrollBar::handle:horizontal { background: #c1c1c1; min-width: 24px; border-rad
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 
 QToolTip { background: #ffffe8; color: #202020; border: 1px solid #c8c8a0; padding: 4px; }
+
+/* Botão de "mais ações" quando a barra não cabe: sem o padding acima o ícone some. */
+QToolButton#qt_toolbar_ext_button { background: transparent; border: none; padding: 0; min-width: 14px; }
+QToolButton#qt_toolbar_ext_button:hover { background: #e6e6e6; }

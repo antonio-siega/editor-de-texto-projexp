@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from application.document_controller import DocumentController
 from infrastructure.persistence.html_document_repository import HtmlDocumentRepository
-from infrastructure.spellcheck.spylls_service import create_spell_checker
+from infrastructure.spellcheck.spylls_service import NullSpellChecker
 from presentation.widgets.editor_widget import EditorWidget
 
 documentFilter = "Documentos HTML (*.html *.htm)"
@@ -18,7 +18,7 @@ class EditorIntegration:
 
     def __init__(self, window, spellChecker=None, documentRepository=None) -> None:
         self.window = window
-        self.spellChecker = spellChecker or create_spell_checker()
+        self.spellChecker = spellChecker or NullSpellChecker()
         self.controller = DocumentController(documentRepository or HtmlDocumentRepository())
         self.editor = EditorWidget(self.spellChecker)
 
