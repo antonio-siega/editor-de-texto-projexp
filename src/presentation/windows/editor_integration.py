@@ -10,7 +10,9 @@ from infrastructure.persistence.html_document_repository import HtmlDocumentRepo
 from infrastructure.spellcheck.spylls_service import NullSpellChecker
 from presentation.widgets.editor_widget import EditorWidget
 
-documentFilter = "Documentos HTML (*.html *.htm)"
+openFilter = "Documentos (*.html *.htm *.txt *.md);;Todos os arquivos (*)"
+htmlSaveFilter = "Documentos HTML (*.html *.htm)"
+textSaveFilter = "Texto (*.txt *.md);;Todos os arquivos (*)"
 
 
 class EditorIntegration:
@@ -53,7 +55,7 @@ class EditorIntegration:
             return
         currentPath = self.controller.document.path
         startDir = str(currentPath.parent) if currentPath else ""
-        path, _ = QFileDialog.getOpenFileName(self.window, "Abrir documento", startDir, documentFilter)
+        path, _ = QFileDialog.getOpenFileName(self.window, "Abrir documento", startDir, openFilter)
         if path:
             self.controller.open_document(Path(path))
 
@@ -72,7 +74,8 @@ class EditorIntegration:
     def save_as(self) -> bool:
         document = self.sync_document()
         suggestedPath = str(document.path) if document.path else f"{document.title}.html"
-        path, _ = QFileDialog.getSaveFileName(self.window, "Salvar documento como", suggestedPath, documentFilter)
+        saveFilter = textSaveFilter if document.is_plain_text else htmlSaveFilter
+        path, _ = QFileDialog.getSaveFileName(self.window, "Salvar documento como", suggestedPath, saveFilter)
         if not path:
             return False
         return self.controller.save_document_as(document, Path(path)) is not None
@@ -97,12 +100,15 @@ class EditorIntegration:
     def sync_document(self):
         """Copia o conteúdo do editor para o modelo antes de salvar."""
         document = self.controller.document
-        document.html_content = self.editor.get_html()
+        document.html_content = self.editor.get_plain_text() if document.is_plain_text else self.editor.get_html()
         document.is_modified = self.editor.is_modified()
         return document
 
     def on_document_loaded(self, document) -> None:
-        self.editor.set_html(document.html_content)
+        if document.is_plain_text:
+            self.editor.set_plain_text(document.html_content)
+        else:
+            self.editor.set_html(document.html_content)
         self.update_title()
 
     def on_document_saved(self, path: str) -> None:
@@ -116,7 +122,9 @@ class EditorIntegration:
         self.update_title()
 
     def update_title(self) -> None:
-        self.window.update_window_title(self.controller.document.title, self.editor.is_modified())
+        title, isModified = self.controller.document.title, self.editor.is_modified()
+        self.window.update_window_title(title, isModified)
+        self.editor.set_document_title(title, isModified)
 
     def show_error(self, message: str) -> None:
         QMessageBox.warning(self.window, "Editor de texto", message)

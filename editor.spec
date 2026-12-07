@@ -7,10 +7,11 @@ from pathlib import Path
 projectRoot = Path(SPECPATH)
 sourceDir = projectRoot / "src"
 
+# Folha de estilo dos temas e imagens usadas por ela.
 dataFiles = [
-    (str(sourceDir / "presentation" / "themes" / "light.qss"), "presentation/themes"),
-    (str(sourceDir / "presentation" / "themes" / "dark.qss"), "presentation/themes"),
-    (str(sourceDir / "presentation" / "themes" / "toolbar_more_dark.svg"), "presentation/themes"),
+    (str(themeFile), "presentation/themes")
+    for themeFile in (sourceDir / "presentation" / "themes").glob("*")
+    if themeFile.suffix.lower() in (".qss", ".svg")
 ]
 # Dicionários pt_BR.dic e pt_BR.aff, quando presentes.
 for dictionaryFile in (sourceDir / "resources" / "dictionaries").glob("*"):
@@ -22,7 +23,7 @@ analysis = Analysis(
     pathex=[str(sourceDir)],
     binaries=[],
     datas=dataFiles,
-    hiddenimports=["pymupdf", "spylls.hunspell"],
+    hiddenimports=["pymupdf", "spylls.hunspell", "PySide6.QtSvg"],
     hookspath=[],
     runtime_hooks=[],
     excludes=["tkinter", "PyQt5", "PyQt6"],

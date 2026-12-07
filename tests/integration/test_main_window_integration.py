@@ -54,3 +54,40 @@ def test_editor_saves_document_through_controller(tmp_path: Path):
     savedPath = integration.controller.save_document_as(document, tmp_path / "resumo")
     assert savedPath.read_text(encoding="utf-8").count("Resumo expandido") == 1
     window.close()
+
+
+def test_new_window_starts_with_unmodified_document(tmp_path: Path):
+    app = get_app()
+    window = build_main_window(app, JsonSettingsRepository(tmp_path / "settings.json"))
+    editor = window.editor_integration.editor
+    assert not editor.is_modified()
+    editor.set_default_font("Times New Roman", 14)
+    assert not editor.is_modified()
+    assert "●" not in editor.tabLabel.text()
+    window.close()
+
+
+def test_explorer_opens_text_files_in_editor(tmp_path: Path):
+    app = get_app()
+    window = build_main_window(app, JsonSettingsRepository(tmp_path / "settings.json"))
+    notesPath = tmp_path / "notas.md"
+    notesPath.write_text("# Notas\n", encoding="utf-8")
+
+    window.interface_integration.explorer.document_open_requested.emit(str(notesPath))
+    integration = window.editor_integration
+    assert integration.controller.document.path == notesPath
+    assert integration.controller.document.is_plain_text
+    assert integration.editor.get_plain_text() == "# Notas\n"
+    window.close()
+
+
+def test_plain_text_does_not_inherit_previous_formatting(tmp_path: Path):
+    app = get_app()
+    window = build_main_window(app, JsonSettingsRepository(tmp_path / "settings.json"))
+    editor = window.editor_integration.editor
+    editor.set_html("<h1>Título em negrito</h1>")
+    editor.set_plain_text("texto simples")
+    charFormat = editor.textEdit.document().firstBlock().begin().fragment().charFormat()
+    assert not charFormat.font().bold()
+    assert charFormat.fontPointSize() in (0, editor.plainTextFont.pointSizeF())
+    window.close()

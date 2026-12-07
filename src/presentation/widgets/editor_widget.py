@@ -5,7 +5,7 @@ save_requested; a gravação é feita pelo DocumentController.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -17,9 +17,12 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QComboBox,
     QFontComboBox,
+    QHBoxLayout,
+    QLabel,
     QMenu,
     QTextEdit,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -27,10 +30,18 @@ from PySide6.QtWidgets import (
 from domain.interfaces.spell_checker import SpellChecker
 from domain.word_tokenizer import find_words
 from presentation.spellcheck.spell_highlighter import SpellHighlighter
+from presentation.themes.icons import themed_icon
 
 fontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72]
 defaultFontFamily = "Arial"
 defaultFontSize = 12
+# Texto simples (.txt, .md, código) usa fonte monoespaçada, como nos editores de código.
+plainTextFontFamilies = ["Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "monospace"]
+plainTextFontSize = 11
+# Respiro em volta do texto. Margens da viewport, e não do documento: alterar a margem
+# do QTextDocument conta como edição e marcaria um documento novo como modificado.
+editorMargin = 24
+modifiedMark = "●"
 
 
 class SpellCheckTextEdit(QTextEdit):
@@ -120,16 +131,39 @@ class EditorWidget(QWidget):
         super().__init__(parent)
         self.spellChecker = spellChecker
 
+        self.isPlainText = False
+        self.richTextFont = QFont(defaultFontFamily, defaultFontSize)
+        self.plainTextFont = QFont()
+        self.plainTextFont.setFamilies(plainTextFontFamilies)
+        self.plainTextFont.setPointSize(plainTextFontSize)
+
         self.textEdit = SpellCheckTextEdit(spellChecker, self)
+        self.textEdit.setObjectName("documentEditor")
         self.textEdit.setAcceptRichText(True)
-        self.set_default_font(defaultFontFamily, defaultFontSize)
+        self.textEdit.setViewportMargins(editorMargin, editorMargin // 2, editorMargin, editorMargin // 2)
+        self.textEdit.document().setDefaultFont(self.richTextFont)
+
+        # Aba com o nome do documento, como nos editores de código.
+        self.tabLabel = QLabel()
+        self.tabLabel.setObjectName("editorTab")
+        tabBar = QWidget(self)
+        tabBar.setObjectName("editorTabBar")
+        tabBar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        tabLayout = QHBoxLayout(tabBar)
+        tabLayout.setContentsMargins(0, 0, 0, 0)
+        tabLayout.addWidget(self.tabLabel)
+        tabLayout.addStretch(1)
+        self.set_document_title("Sem título", False)
 
         self.toolBar = QToolBar("Formatação", self)
+        self.toolBar.setObjectName("formatBar")
+        self.toolBar.setIconSize(QSize(16, 16))
         self.build_toolbar()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        layout.addWidget(tabBar)
         layout.addWidget(self.toolBar)
         layout.addWidget(self.textEdit)
 
@@ -147,9 +181,35 @@ class EditorWidget(QWidget):
 
     def set_html(self, html: str) -> None:
         """Substitui o conteúdo e marca o documento como não modificado."""
+        self.set_plain_text_mode(False)
         self.textEdit.setHtml(html)
+        self.finish_loading()
+
+    def get_plain_text(self) -> str:
+        return self.textEdit.toPlainText()
+
+    def set_plain_text(self, text: str) -> None:
+        """Abre texto simples: sem formatação, com fonte monoespaçada."""
+        self.set_plain_text_mode(True)
+        # Sem isso, o texto herdaria a formatação do último documento (ex.: um título em negrito).
+        self.textEdit.clear()
+        self.textEdit.setCurrentCharFormat(QTextCharFormat())
+        self.textEdit.setPlainText(text)
+        self.finish_loading()
+
+    def finish_loading(self) -> None:
         self.textEdit.document().setModified(False)
         self.textEdit.moveCursor(QTextCursor.MoveOperation.Start)
+
+    def set_plain_text_mode(self, enabled: bool) -> None:
+        self.isPlainText = enabled
+        self.textEdit.setAcceptRichText(not enabled)
+        self.textEdit.document().setDefaultFont(self.plainTextFont if enabled else self.richTextFont)
+        for control in self.formattingControls:
+            control.setEnabled(not enabled)
+
+    def set_document_title(self, title: str, isModified: bool) -> None:
+        self.tabLabel.setText(f"{title}  {modifiedMark}" if isModified else title)
 
     def is_modified(self) -> bool:
         return self.textEdit.document().isModified()
@@ -161,8 +221,9 @@ class EditorWidget(QWidget):
         return len(self.textEdit.toPlainText().split())
 
     def set_default_font(self, family: str, size: int) -> None:
-        defaultFont = QFont(family, size)
-        self.textEdit.document().setDefaultFont(defaultFont)
+        self.richTextFont = QFont(family, size)
+        if not self.isPlainText:
+            self.textEdit.document().setDefaultFont(self.richTextFont)
 
     def set_spell_checker(self, spellChecker: SpellChecker) -> None:
         self.spellChecker = spellChecker
@@ -250,17 +311,35 @@ class EditorWidget(QWidget):
 
         self.alignmentGroup = QActionGroup(self)
         self.alignmentGroup.setExclusive(True)
-        self.alignLeftAction = self.create_alignment_action("Esq.", "Alinhar à esquerda", "Ctrl+L", Qt.AlignmentFlag.AlignLeft)
-        self.alignCenterAction = self.create_alignment_action("Centro", "Centralizar", "Ctrl+E", Qt.AlignmentFlag.AlignHCenter)
-        self.alignRightAction = self.create_alignment_action("Dir.", "Alinhar à direita", "Ctrl+R", Qt.AlignmentFlag.AlignRight)
-        self.alignJustifyAction = self.create_alignment_action("Just.", "Justificar", "Ctrl+J", Qt.AlignmentFlag.AlignJustify)
+        self.alignLeftAction = self.create_alignment_action(
+            "align-left", "Alinhar à esquerda", "Ctrl+L", Qt.AlignmentFlag.AlignLeft
+        )
+        self.alignCenterAction = self.create_alignment_action(
+            "align-center", "Centralizar", "Ctrl+E", Qt.AlignmentFlag.AlignHCenter
+        )
+        self.alignRightAction = self.create_alignment_action(
+            "align-right", "Alinhar à direita", "Ctrl+R", Qt.AlignmentFlag.AlignRight
+        )
+        self.alignJustifyAction = self.create_alignment_action(
+            "align-justify", "Justificar", "Ctrl+J", Qt.AlignmentFlag.AlignJustify
+        )
         self.toolBar.addSeparator()
 
-        self.spellcheckAction = QAction("ABC\u2713", self)
+        self.spellcheckAction = QAction(themed_icon("spellcheck"), "Verificação ortográfica", self)
         self.spellcheckAction.setCheckable(True)
         self.spellcheckAction.toggled.connect(self.textEdit.highlighter.set_enabled)
         self.toolBar.addAction(self.spellcheckAction)
         self.update_spellcheck_action()
+
+        # Controles desativados em texto simples, que não guarda formatação.
+        self.formattingControls = [
+            self.fontCombo, self.sizeCombo, self.boldAction, self.italicAction, self.underlineAction,
+            self.strikeoutAction, *self.alignmentGroup.actions(),
+        ]
+        # Botão de "mais ações" quando a barra não cabe na largura do painel.
+        extensionButton = self.toolBar.findChild(QToolButton, "qt_toolbar_ext_button")
+        if extensionButton is not None:
+            extensionButton.setIcon(themed_icon("more"))
 
     def create_format_action(self, text, toolTip, shortcut, slot) -> QAction:
         action = QAction(text, self)
@@ -274,8 +353,8 @@ class EditorWidget(QWidget):
         self.toolBar.addAction(action)
         return action
 
-    def create_alignment_action(self, text, toolTip, shortcut, alignment) -> QAction:
-        action = QAction(text, self)
+    def create_alignment_action(self, iconName, toolTip, shortcut, alignment) -> QAction:
+        action = QAction(themed_icon(iconName), toolTip, self)
         action.setCheckable(True)
         action.setShortcut(QKeySequence(shortcut))
         action.setToolTip(f"{toolTip} ({shortcut})")

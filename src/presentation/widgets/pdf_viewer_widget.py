@@ -278,7 +278,7 @@ class PDFViewerWidget(QWidget):
         self.scroll_area.setWidgetResizable(False)
         self.scroll_area.setAlignment(Qt.AlignCenter)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
-        self.scroll_area.setStyleSheet("QScrollArea { background: #e9edf4; }")
+        self.scroll_area.setStyleSheet("QScrollArea { background: palette(alternate-base); }")
         self.canvas = PdfPageCanvas()
         self.canvas.setText("Abra um PDF pelo explorador de arquivos.")
         self.canvas.setStyleSheet("QLabel { background: white; color: #64748b; }")

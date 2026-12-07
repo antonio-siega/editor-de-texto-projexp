@@ -1,12 +1,13 @@
-"""Liga explorador, barra de ferramentas, barra de status, temas e configurações à janela."""
+"""Liga explorador, barra de atividades, barra de status, temas e configurações à janela."""
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray
+from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMessageBox
 
 from presentation.dialogs.settings_dialog import SettingsDialog
 from presentation.spellcheck.spell_checker_loader import SpellCheckerLoader
+from presentation.themes.icons import themed_icon
 from presentation.widgets.file_explorer_widget import FileExplorerWidget
 from presentation.widgets.status_bar_widget import StatusBarWidget
 from presentation.widgets.toolbar_widget import ToolbarWidget
@@ -53,16 +54,16 @@ class InterfaceIntegration:
     # ---------- montagem ----------
 
     def create_actions(self) -> None:
-        self.workspaceAction = QAction("Escolher &pasta de trabalho...", self.window)
+        self.workspaceAction = QAction(themed_icon("folder-open"), "Abrir &pasta de trabalho...", self.window)
         self.workspaceAction.triggered.connect(self.explorer.choose_workspace)
 
-        self.toggleExplorerAction = QAction("&Explorador de arquivos", self.window)
+        self.toggleExplorerAction = QAction(themed_icon("files"), "&Explorador de arquivos", self.window)
         self.toggleExplorerAction.setCheckable(True)
         self.toggleExplorerAction.setChecked(True)
         self.toggleExplorerAction.setShortcut(QKeySequence("Ctrl+Shift+E"))
         self.toggleExplorerAction.toggled.connect(self.explorer.setVisible)
 
-        self.settingsAction = QAction("&Configurações...", self.window)
+        self.settingsAction = QAction(themed_icon("settings"), "&Configurações...", self.window)
         self.settingsAction.setShortcut(QKeySequence("Ctrl+,"))
         self.settingsAction.triggered.connect(self.open_settings)
 
@@ -74,20 +75,25 @@ class InterfaceIntegration:
 
     def create_toolbar(self) -> None:
         window = self.window
+        for action, iconName in (
+            (window.newAction, "file-plus"),
+            (window.openAction, "file"),
+            (window.saveAction, "save"),
+            (self.pdfIntegration.open_action, "book"),
+            (window.toggleThemeAction, "theme"),
+        ):
+            action.setIcon(themed_icon(iconName))
         self.toolbar = ToolbarWidget(
-            [
-                [window.newAction, window.openAction, window.saveAction],
-                [self.pdfIntegration.open_action, window.savePdfAction],
-                [self.toggleExplorerAction, self.workspaceAction],
-                [window.toggleThemeAction, self.settingsAction],
-            ],
+            [self.toggleExplorerAction, self.workspaceAction, window.newAction, self.pdfIntegration.open_action],
+            [window.toggleThemeAction, self.settingsAction],
             window,
         )
-        window.addToolBar(self.toolbar)
+        window.addToolBar(Qt.ToolBarArea.LeftToolBarArea, self.toolbar)
 
     def connect_signals(self) -> None:
         self.explorer.workspace_change_requested.connect(self.appController.set_workspace)
         self.explorer.pdf_open_requested.connect(self.pdfIntegration.open_pdf)
+        self.explorer.document_open_requested.connect(self.editorIntegration.open_document)
         self.appController.workspace_changed.connect(self.show_workspace)
         self.appController.operation_failed.connect(self.show_error)
         self.settingsController.operation_failed.connect(self.statusBarWidget.show_message)
@@ -99,6 +105,10 @@ class InterfaceIntegration:
         self.statusBarWidget.set_word_count(editor.word_count())
         documentController = self.editorIntegration.controller
         documentController.document_loaded.connect(lambda document: self.appController.remember_document(document.path))
+        documentController.document_loaded.connect(
+            lambda document: self.statusBarWidget.set_document_info(document.is_plain_text)
+        )
+        self.statusBarWidget.set_document_info(documentController.document.is_plain_text)
         documentController.document_saved.connect(self.appController.remember_document)
 
         pdfController = self.pdfIntegration.controller
@@ -110,7 +120,7 @@ class InterfaceIntegration:
     # ---------- comportamento ----------
 
     def show_workspace(self, folder: str) -> None:
-        self.explorer.set_workspace(folder, len(self.appController.workspace_pdfs()))
+        self.explorer.set_workspace(folder)
         self.toggleExplorerAction.setChecked(True)
 
     def toggle_theme(self) -> None:

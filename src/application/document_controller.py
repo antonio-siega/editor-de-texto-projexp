@@ -10,9 +10,7 @@ from domain.interfaces.document_repository import (
     DocumentRepository,
     DocumentSaveError,
 )
-from domain.models.document import Document
-
-documentSuffixes = (".html", ".htm")
+from domain.models.document import Document, htmlSuffixes
 
 
 class DocumentController(QObject):
@@ -56,8 +54,10 @@ class DocumentController(QObject):
 
     def save_document_as(self, document: Document, path: Path | str) -> Path | None:
         targetPath = Path(path)
-        if targetPath.suffix.lower() not in documentSuffixes:
+        if not document.is_plain_text and targetPath.suffix.lower() not in htmlSuffixes:
             targetPath = targetPath.with_name(targetPath.name + ".html")
+        elif document.is_plain_text and not targetPath.suffix:
+            targetPath = targetPath.with_suffix(".txt")
         return self.write(document, targetPath)
 
     def mark_modified(self, document: Document) -> None:
