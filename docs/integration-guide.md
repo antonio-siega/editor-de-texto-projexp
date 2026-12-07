@@ -10,10 +10,15 @@ integração, no mesmo padrão da `PdfIntegration`:
 | `PdfIntegration` | `presentation/windows/pdf_integration.py` | `PDFViewerWidget`, `PdfController`, menu PDF |
 | `InterfaceIntegration` | `presentation/windows/interface_integration.py` | explorador, barra de atividades, barra de status, temas e configurações |
 
-A `MainWindow` não foi alterada: os módulos usam os pontos de integração que
-ela já oferece (`set_editor_widget`, `set_pdf_viewer_widget`,
-`set_explorer_widget`, `add_close_validator`, `update_window_title` e as ações
-públicas).
+Os módulos usam os pontos de integração da `MainWindow` (`set_editor_widget`,
+`set_pdf_viewer_widget`, `set_explorer_widget`, `add_close_validator`,
+`update_window_title`, as ações públicas e `viewMenu`, onde a interface
+acrescenta a opção "Números de linha").
+
+Ícones: o ícone do sistema fica em `src/resources/icons/app.ico` (janela,
+barra de tarefas e executável). Os ícones coloridos de arquivos e pastas do
+explorador são desenhados em `presentation/themes/file_icons.py`; para um
+novo tipo, basta incluir a extensão em `fileTypes` ou a pasta em `folderColors`.
 
 ## Fluxos
 

@@ -81,6 +81,7 @@ class MainWindow(QMainWindow):
         fileMenu.addAction(self.quitAction)
 
         viewMenu = self.menuBar().addMenu("E&xibir")
+        self.viewMenu = viewMenu  # os módulos acrescentam suas opções de exibição aqui
         viewMenu.addAction(self.toggleThemeAction)
 
         self.fullScreenAction = QAction("Tela cheia", self)

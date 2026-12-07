@@ -13,6 +13,7 @@ dataFiles = [
     for themeFile in (sourceDir / "presentation" / "themes").glob("*")
     if themeFile.suffix.lower() in (".qss", ".svg")
 ]
+dataFiles.append((str(sourceDir / "resources" / "icons" / "app.ico"), "resources/icons"))
 # Dicionários pt_BR.dic e pt_BR.aff, quando presentes.
 for dictionaryFile in (sourceDir / "resources" / "dictionaries").glob("*"):
     if dictionaryFile.suffix.lower() in (".dic", ".aff"):
@@ -41,6 +42,7 @@ executable = EXE(
     strip=False,
     upx=False,
     console=False,
+    icon=str(sourceDir / "resources" / "icons" / "app.ico"),
 )
 
 collection = COLLECT(

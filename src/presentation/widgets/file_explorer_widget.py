@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QFileInfo, QModelIndex, QSize, Qt, Signal
+from PySide6.QtCore import QDir, QFileInfo, QModelIndex, QPersistentModelIndex, QSize, Qt, Signal
 from PySide6.QtGui import QAbstractFileIconProvider, QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -22,26 +22,40 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from presentation.themes.icons import file_type_icon, themed_icon
+from presentation.themes.file_icons import file_icon, folder_icon
+from presentation.themes.icons import themed_icon
 
 
 class ExplorerIconProvider(QAbstractFileIconProvider):
-    """Ícones simples por tipo de arquivo, no lugar dos ícones do sistema."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.folderIcon = themed_icon("folder")
-        self.iconCache: dict[str, QIcon] = {}
+    """Ícones coloridos por tipo de arquivo e nome de pasta, no lugar dos ícones do sistema."""
 
     def icon(self, info) -> QIcon:
-        if isinstance(info, QFileInfo):
-            if info.isDir():
-                return self.folderIcon
-            suffix = f".{info.suffix().lower()}"
-            if suffix not in self.iconCache:
-                self.iconCache[suffix] = file_type_icon(suffix)
-            return self.iconCache[suffix]
-        return self.folderIcon
+        if not isinstance(info, QFileInfo):
+            return folder_icon("", False)
+        if info.isDir():
+            return folder_icon(info.fileName(), False)
+        return file_icon(f".{info.suffix()}")
+
+
+class ExplorerFileModel(QFileSystemModel):
+    """Mostra a pasta aberta com o ícone de pasta aberta, como nos editores de código."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.expandedIndexes: set[QPersistentModelIndex] = set()
+
+    def set_expanded(self, index: QModelIndex, isExpanded: bool) -> None:
+        persistentIndex = QPersistentModelIndex(index)
+        if isExpanded:
+            self.expandedIndexes.add(persistentIndex)
+        else:
+            self.expandedIndexes.discard(persistentIndex)
+        self.dataChanged.emit(index, index, [Qt.ItemDataRole.DecorationRole])
+
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DecorationRole and index.column() == 0 and self.isDir(index):
+            return folder_icon(self.fileName(index), QPersistentModelIndex(index) in self.expandedIndexes)
+        return super().data(index, role)
 
 
 class FileExplorerWidget(QWidget):
@@ -92,7 +106,7 @@ class FileExplorerWidget(QWidget):
         self.searchEdit.textChanged.connect(self.apply_name_filter)
 
         # QFileSystemModel lista e acompanha mudanças na pasta sozinho.
-        self.fileModel = QFileSystemModel(self)
+        self.fileModel = ExplorerFileModel(self)
         self.fileModel.setIconProvider(ExplorerIconProvider())
         self.fileModel.setReadOnly(True)
         self.fileModel.setNameFilterDisables(False)
@@ -111,6 +125,8 @@ class FileExplorerWidget(QWidget):
         self.treeView.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.treeView.setExpandsOnDoubleClick(False)
         self.treeView.clicked.connect(self.on_item_clicked)
+        self.treeView.expanded.connect(lambda index: self.fileModel.set_expanded(index, True))
+        self.treeView.collapsed.connect(lambda index: self.fileModel.set_expanded(index, False))
         self.treeView.activated.connect(self.on_item_activated)
 
         layout = QVBoxLayout(self)
@@ -156,6 +172,8 @@ class FileExplorerWidget(QWidget):
 
     def collapse_all(self) -> None:
         self.treeView.collapseAll()
+        self.fileModel.expandedIndexes.clear()
+        self.treeView.viewport().update()
 
     def apply_name_filter(self, text: str) -> None:
         # O filtro vale só para arquivos: as pastas continuam visíveis para navegação.

@@ -9,12 +9,9 @@ from PySide6.QtSvg import QSvgRenderer
 iconPaths = {
     "files": '<path d="M15 3H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7z"/><path d="M15 3v4h4"/>'
              '<path d="M3 8v11a2 2 0 0 0 2 2h9"/>',
-    "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "folder-open": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/>'
                    '<path d="M3 17l2.5-6.5A1.5 1.5 0 0 1 7 9.5h13.5l-2.8 8a1.5 1.5 0 0 1-1.4 1H5a2 2 0 0 1-2-2z"/>',
     "file": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-    "file-text": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
-                 '<path d="M9 13h6M9 17h6"/>',
     "file-plus": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
                  '<path d="M12 11v6M9 14h6"/>',
     "book": '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H4.5A1.5 1.5 0 0 1 3 16z"/>'
@@ -33,16 +30,6 @@ iconPaths = {
     "close": '<path d="M7 7l10 10M17 7L7 17"/>',
     "more": '<path d="M6 7l5 5-5 5M13 7l5 5-5 5"/>',
 }
-
-# Cores fixas por tipo de arquivo, como nos temas de ícones dos editores de código.
-fileTypeColors = {
-    ".pdf": "#e5484d",
-    ".html": "#e37933",
-    ".htm": "#e37933",
-    ".md": "#519aba",
-    ".txt": "#8a8a8a",
-}
-
 
 def svg_markup(name: str, color: str) -> bytes:
     body = iconPaths[name].replace("currentColor", color)
@@ -89,9 +76,3 @@ class ThemedIconEngine(QIconEngine):
 
 def themed_icon(name: str, fixedColor: str | None = None) -> QIcon:
     return QIcon(ThemedIconEngine(name, fixedColor))
-
-
-def file_type_icon(suffix: str) -> QIcon:
-    suffix = suffix.lower()
-    iconName = "book" if suffix == ".pdf" else "file-text" if suffix in fileTypeColors else "file"
-    return themed_icon(iconName, fileTypeColors.get(suffix))

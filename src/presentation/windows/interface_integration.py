@@ -67,6 +67,12 @@ class InterfaceIntegration:
         self.settingsAction.setShortcut(QKeySequence("Ctrl+,"))
         self.settingsAction.triggered.connect(self.open_settings)
 
+        self.lineNumbersAction = QAction("&Números de linha", self.window)
+        self.lineNumbersAction.setCheckable(True)
+        self.lineNumbersAction.setShortcut(QKeySequence("Ctrl+Alt+L"))
+        self.lineNumbersAction.toggled.connect(self.set_line_numbers)
+        self.window.viewMenu.insertAction(self.window.fullScreenAction, self.lineNumbersAction)
+
         toolsMenu = self.window.menuBar().addMenu("&Ferramentas")
         toolsMenu.addAction(self.workspaceAction)
         toolsMenu.addAction(self.toggleExplorerAction)
@@ -153,6 +159,15 @@ class InterfaceIntegration:
         editor = self.editorIntegration.editor
         editor.set_default_font(settings.default_font_family, settings.default_font_size)
         editor.set_spellcheck_enabled(settings.spellcheck_enabled)
+        editor.set_line_numbers_enabled(settings.show_line_numbers)
+        self.lineNumbersAction.blockSignals(True)
+        self.lineNumbersAction.setChecked(settings.show_line_numbers)
+        self.lineNumbersAction.blockSignals(False)
+
+    def set_line_numbers(self, enabled: bool) -> None:
+        self.editorIntegration.editor.set_line_numbers_enabled(enabled)
+        self.settingsController.update_setting("show_line_numbers", enabled)
+        self.settingsController.save_settings()
 
     def load_spell_checker(self) -> None:
         language = self.settingsController.get_settings().spell_language

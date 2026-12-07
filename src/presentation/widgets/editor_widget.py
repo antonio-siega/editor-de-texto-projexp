@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
 from domain.interfaces.spell_checker import SpellChecker
 from domain.word_tokenizer import find_words
 from presentation.spellcheck.spell_highlighter import SpellHighlighter
+from presentation.widgets.line_number_area import LineNumberArea
 from presentation.themes.icons import themed_icon
 
 fontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72]
@@ -51,6 +52,29 @@ class SpellCheckTextEdit(QTextEdit):
         super().__init__(parent)
         self.spellChecker = spellChecker
         self.highlighter = SpellHighlighter(self.document(), spellChecker)
+        self.lineNumberArea = LineNumberArea(self)
+        self.lineNumberArea.hide()
+        self.update_viewport_margins()
+
+    def set_line_numbers_visible(self, visible: bool) -> None:
+        self.lineNumberArea.setVisible(visible)
+        self.update_viewport_margins()
+
+    def update_viewport_margins(self) -> None:
+        """Margem esquerda reservada para os números de linha, quando visíveis."""
+        leftMargin = self.lineNumberArea.area_width() if self.lineNumberArea.isVisible() else editorMargin
+        self.setViewportMargins(leftMargin, editorMargin // 2, editorMargin, editorMargin // 2)
+        self.place_line_number_area()
+
+    def place_line_number_area(self) -> None:
+        contents = self.contentsRect()
+        self.lineNumberArea.setGeometry(
+            contents.left(), contents.top(), self.lineNumberArea.area_width(), contents.height()
+        )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.place_line_number_area()
 
     def set_spell_checker(self, spellChecker: SpellChecker) -> None:
         self.spellChecker = spellChecker
@@ -132,6 +156,7 @@ class EditorWidget(QWidget):
         self.spellChecker = spellChecker
 
         self.isPlainText = False
+        self.lineNumbersEnabled = True
         self.richTextFont = QFont(defaultFontFamily, defaultFontSize)
         self.plainTextFont = QFont()
         self.plainTextFont.setFamilies(plainTextFontFamilies)
@@ -140,7 +165,6 @@ class EditorWidget(QWidget):
         self.textEdit = SpellCheckTextEdit(spellChecker, self)
         self.textEdit.setObjectName("documentEditor")
         self.textEdit.setAcceptRichText(True)
-        self.textEdit.setViewportMargins(editorMargin, editorMargin // 2, editorMargin, editorMargin // 2)
         self.textEdit.document().setDefaultFont(self.richTextFont)
 
         # Aba com o nome do documento, como nos editores de código.
@@ -207,6 +231,12 @@ class EditorWidget(QWidget):
         self.textEdit.document().setDefaultFont(self.plainTextFont if enabled else self.richTextFont)
         for control in self.formattingControls:
             control.setEnabled(not enabled)
+        # A fonte muda entre os modos, então a largura da coluna de números também.
+        self.textEdit.set_line_numbers_visible(self.lineNumbersEnabled)
+
+    def set_line_numbers_enabled(self, enabled: bool) -> None:
+        self.lineNumbersEnabled = enabled
+        self.textEdit.set_line_numbers_visible(enabled)
 
     def set_document_title(self, title: str, isModified: bool) -> None:
         self.tabLabel.setText(f"{title}  {modifiedMark}" if isModified else title)
