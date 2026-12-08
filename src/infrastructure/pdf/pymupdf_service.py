@@ -265,12 +265,36 @@ class PyMuPdfService:
             raise PdfAnnotationError(f"Não foi possível adicionar a nota: {exc}") from exc
 
     def save(self, session: PdfSession) -> Path:
-        """Salva em arquivo temporário e substitui o PDF original com segurança.
+        """Grava as anotações no próprio PDF.
 
-        O documento é fechado antes do replace para funcionar também no Windows.
-        Em caso de falha na substituição, tenta reabrir o arquivo original.
+        Usa salvamento incremental sempre que possível: ele escreve no arquivo
+        existente sem apagá-lo, o que funciona mesmo com o PDF aberto em outro
+        leitor. Caso contrário, regrava o documento por meio de um temporário.
         """
         self._ensure_open(session)
+        try:
+            # Documentos mantidos só em memória não têm arquivo para o modo incremental.
+            if session.document.name and session.document.can_save_incrementally():
+                session.document.saveIncr()
+            else:
+                self._save_full_copy(session)
+            return session.path
+        except Exception as exc:
+            # O MuPDF relata falta de permissão com a própria exceção, não com PermissionError.
+            if isinstance(exc, PermissionError) or "permission denied" in str(exc).lower():
+                raise PdfSaveError(
+                    "Sem permissão para modificar o PDF. Verifique se o arquivo não está "
+                    "aberto em outro programa (como um leitor de PDF) ou marcado como "
+                    f"somente leitura e tente novamente.\n\nDetalhes: {exc}"
+                ) from exc
+            raise PdfSaveError(f"Não foi possível salvar o PDF: {exc}") from exc
+
+    def _save_full_copy(self, session: PdfSession) -> None:
+        """Salva em arquivo temporário e substitui o original.
+
+        O documento é fechado antes da substituição para funcionar no Windows
+        e sempre é reaberto em seguida, mesmo se a substituição falhar.
+        """
         source_path = session.path
         temp_fd, temp_name = tempfile.mkstemp(
             prefix=f".{source_path.stem}_", suffix=".pdf", dir=str(source_path.parent)
@@ -278,22 +302,19 @@ class PyMuPdfService:
         os.close(temp_fd)
         temp_path = Path(temp_name)
         temp_path.unlink(missing_ok=True)  # PyMuPDF não sobrescreve destinos existentes.
-        document = session.document
         try:
-            document.save(str(temp_path), garbage=4, deflate=True)
-            document.close()
+            session.document.save(str(temp_path), garbage=4, deflate=True)
+            session.document.close()
             session.document = None
             os.replace(temp_path, source_path)
-            session.document = self._fitz.open(str(source_path))
-            return source_path
-        except Exception as exc:
-            try:
-                if session.document is None:
-                    session.document = self._fitz.open(str(source_path))
-            except Exception:
-                session.document = None
-            raise PdfSaveError(f"Não foi possível salvar o PDF: {exc}") from exc
         finally:
+            if session.document is None:
+                if temp_path.exists():
+                    # A substituição falhou: mantém as anotações carregando o
+                    # temporário em memória, o que permite apagá-lo em seguida.
+                    session.document = self._fitz.open(stream=temp_path.read_bytes(), filetype="pdf")
+                else:
+                    session.document = self._fitz.open(str(source_path))
             temp_path.unlink(missing_ok=True)
 
     def close(self, session: PdfSession) -> None:

@@ -1,8 +1,10 @@
+import stat
 from pathlib import Path
 
 import pymupdf
+import pytest
 
-from infrastructure.pdf.pymupdf_service import PyMuPdfService
+from infrastructure.pdf.pymupdf_service import PdfSaveError, PyMuPdfService
 
 
 def make_pdf(path: Path) -> None:
@@ -115,3 +117,39 @@ def test_get_page_text_returns_text_and_visual_coordinates(tmp_path: Path):
     assert matching_span["size"] > 0
 
     service.close(session)
+
+
+def test_save_works_while_pdf_is_open_in_another_reader(tmp_path: Path):
+    pdf_path = tmp_path / "aberto.pdf"
+    make_pdf(pdf_path)
+    service = PyMuPdfService()
+    session = service.open(pdf_path)
+
+    # Outro leitor mantém o arquivo aberto, o que impede substituí-lo no Windows.
+    with open(pdf_path, "rb"):
+        service.add_text_note(session, 0, (100, 100), "Primeira")
+        service.save(session)
+        service.add_text_note(session, 0, (150, 150), "Segunda")
+        service.save(session)
+    service.close(session)
+
+    reopened = pymupdf.open(pdf_path)
+    assert len(list(reopened[0].annots() or [])) == 2
+    reopened.close()
+
+
+def test_save_read_only_pdf_reports_permission_problem(tmp_path: Path):
+    pdf_path = tmp_path / "somente-leitura.pdf"
+    make_pdf(pdf_path)
+    service = PyMuPdfService()
+    session = service.open(pdf_path)
+    service.add_text_note(session, 0, (100, 100), "Nota")
+    pdf_path.chmod(stat.S_IREAD)
+    try:
+        with pytest.raises(PdfSaveError, match="Sem permissão"):
+            service.save(session)
+        # A sessão continua utilizável após a falha.
+        assert len(service.get_annotations(session)) == 1
+    finally:
+        pdf_path.chmod(stat.S_IREAD | stat.S_IWRITE)
+        service.close(session)
